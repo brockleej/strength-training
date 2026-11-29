@@ -181,6 +181,24 @@ final class FocusDeclutterUITests: RockLogUITestCase {
         attach("focus-largeText")
     }
 
+    /// Regression: after set 1, set 2 opened at 0 lb x 10 (spare carry row).
+    func test_setTwoPrefill_matchesSetOne_notZero() {
+        launch(preset: "typical")
+        selectPushIfNeeded()
+        waitFor(UITestID.todayStart).tap()
+        waitFor(UITestID.workoutExercise("UI Bench Press")).tap()
+        let weight = waitFor(UITestID.stepperIncrease("Weight"))
+        let reps = waitFor(UITestID.stepperIncrease("Reps"))
+        let setOneWeight = Double((weight.value as? String) ?? "") ?? -1
+        let setOneReps = (reps.value as? String) ?? ""
+        XCTAssertGreaterThan(setOneWeight, 0, "Set 1 opens on last time's weight")
+        waitForLogSet().tap()
+        XCTAssertTrue(waitFor(UITestID.focusSet(1)).exists)
+        let setTwoWeight = Double((weight.value as? String) ?? "") ?? -1
+        XCTAssertEqual(setTwoWeight, setOneWeight, "Set 2 opens on set 1's weight, never 0")
+        XCTAssertEqual((reps.value as? String) ?? "", setOneReps, "Set 2 opens on set 1's reps")
+    }
+
     private func attach(_ name: String) {
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = name

@@ -36,6 +36,76 @@ final class SpeedPassLogicTests: RockLogStoreTestCase {
         return session
     }
 
+    // MARK: - Set 2 prefill (regression: opened at 0 lb x 10 after set 1)
+
+    private func logLikeFocus(_ vm: WorkoutViewModel, _ lift: Exercise, weight: Double, reps: Int, offered: Double) {
+        vm.addSet(exercise: lift, weight: weight, reps: reps, offeredWeight: offered)
+        vm.applyCarry(
+            exercise: lift, setNumber: 1, newWeight: weight, isWarmup: false,
+            loggedTheOffer: MassMath.sameStoredPounds(weight, offered), repsOnly: false
+        )
+        vm.markCarryRowLogged(exercise: lift, setNumber: 1)
+    }
+
+    private func setTwoOpening(lastTimeBest: WeightReps?, sessionLast: WeightReps) -> StartingWeight.Result {
+        StartingWeight.resolve(StartingWeight.Input(
+            setNumber: 2, loggedCount: 1, plan: nil, lastTimeSameSet: nil,
+            lastTimeBest: lastTimeBest, suggestion: nil, sessionLast: sessionLast,
+            repeatLastSet: FixedSettings.setPrefillMode == .repeatLast,
+            starting: FixedSettings.startingWeight, stack: nil
+        ))
+    }
+
+    func test_setTwoPrefill_afterLoggingSetOne_isNeverZero_lastTimeHadOneSet() throws {
+        let context = container.mainContext
+        let lift = Exercise.make(name: "Prefill One-Set Lift", dayType: .push, isCustom: true)
+        context.insert(lift)
+        _ = finishedSession(lift, daysAgo: 2, weight: 100, gym: nil, in: context)
+        let today = WorkoutSession(dayType: .push, date: Date())
+        context.insert(today)
+        try context.save()
+        let vm = holdWorkoutViewModel(WorkoutViewModel(modelContext: context, healthKitService: HealthKitWorkoutService()))
+        vm.activeSession = today
+
+        logLikeFocus(vm, lift, weight: 100, reps: 5, offered: 100)
+
+        XCTAssertNil(vm.carriedOpening(for: lift, setNumber: 2),
+                     "Set 2 has no plan and no last-time row; the 0 lb x 10 placeholder must not open it")
+        let opening = setTwoOpening(lastTimeBest: WeightReps(weight: 100, reps: 5),
+                                    sessionLast: WeightReps(weight: 100, reps: 5))
+        XCTAssertEqual(opening.weight, 100)
+        XCTAssertEqual(opening.reps, 5)
+    }
+
+    func test_setTwoPrefill_newLift_repeatsSetOne_notPlaceholderReps() throws {
+        let context = container.mainContext
+        let lift = Exercise.make(name: "Prefill New Lift", dayType: .push, isCustom: true)
+        context.insert(lift)
+        let today = WorkoutSession(dayType: .push, date: Date())
+        context.insert(today)
+        try context.save()
+        let vm = holdWorkoutViewModel(WorkoutViewModel(modelContext: context, healthKitService: HealthKitWorkoutService()))
+        vm.activeSession = today
+
+        logLikeFocus(vm, lift, weight: 135, reps: 8, offered: 0)
+
+        XCTAssertNil(vm.carriedOpening(for: lift, setNumber: 2))
+        let opening = setTwoOpening(lastTimeBest: nil, sessionLast: WeightReps(weight: 135, reps: 8))
+        XCTAssertEqual(opening.weight, 135)
+        XCTAssertEqual(opening.reps, 8)
+    }
+
+    func test_setTwoPrefill_lastTimeRowStillCarries() {
+        let rows = [
+            CarrySet(setNumber: 1, planWeight: 100, reps: 5, isWarmup: false, isLogged: true, displayWeight: 100),
+            CarrySet(setNumber: 2, planWeight: 100, reps: 5, isWarmup: false, isLogged: false, displayWeight: 110),
+            CarrySet(setNumber: 3, planWeight: 0, reps: 10, isWarmup: false, isLogged: false, displayWeight: 0, hasSource: false),
+        ]
+        XCTAssertEqual(SameWeightCarry.opening(rows: rows, setNumber: 2)?.displayWeight, 110)
+        XCTAssertNil(SameWeightCarry.opening(rows: rows, setNumber: 1), "Logged rows never open")
+        XCTAssertNil(SameWeightCarry.opening(rows: rows, setNumber: 3), "Placeholder rows never open")
+    }
+
     // MARK: - Gym backfill (filtered fetch)
 
     func test_backfill_fillsOnlySessionsWithoutAGym() throws {

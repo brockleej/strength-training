@@ -44,7 +44,7 @@ extension WorkoutViewModel {
     }
 
     func carriedOpening(for exercise: Exercise, setNumber: Int) -> CarrySet? {
-        carryByExercise[exercise.id]?.rows.first { $0.setNumber == setNumber && !$0.isLogged }
+        SameWeightCarry.opening(rows: carryByExercise[exercise.id]?.rows ?? [], setNumber: setNumber)
     }
 
     func carryLine(for exercise: Exercise) -> String? {
@@ -149,7 +149,8 @@ extension WorkoutViewModel {
                 reps: reps,
                 isWarmup: warmup,
                 isLogged: logged.contains(number),
-                displayWeight: weight
+                displayWeight: weight,
+                hasSource: plan != nil || history != nil
             )
         }
     }

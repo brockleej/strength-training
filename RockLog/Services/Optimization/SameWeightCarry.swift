@@ -12,6 +12,9 @@ nonisolated struct CarrySet: Equatable, Sendable {
     var isLogged: Bool
     /// The weight the row will open on (plan, suggestion, or a previous carry).
     var displayWeight: Double
+    /// False for the spare "next set" row that has no plan and no last-time set.
+    /// Its 0 lb / 10 reps are placeholders, so it never opens a set.
+    var hasSource: Bool = true
 }
 
 nonisolated struct CarryUndo: Equatable, Sendable {
@@ -40,6 +43,12 @@ nonisolated enum SameWeightCarry {
         var loggedTheOffer: Bool
         /// Reps moved and the weight did not.
         var repsOnly: Bool
+    }
+
+    /// The row that opens this set, if any. Logged rows and placeholder rows
+    /// (no plan, no last-time set) fall through to the normal starting weight.
+    static func opening(rows: [CarrySet], setNumber: Int) -> CarrySet? {
+        rows.first { $0.setNumber == setNumber && !$0.isLogged && $0.hasSource }
     }
 
     static func apply(sets: [CarrySet], edit: Edit) -> CarryResult {
