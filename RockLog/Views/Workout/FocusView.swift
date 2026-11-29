@@ -658,12 +658,8 @@ struct FocusView: View {
                 loadMode: exercise.loadMode,
                 stack: stack
             ) {
-                let unit = MassUnitPreferences.unit
-                // focusVM.weight is already in the display unit.
-                Text(PlateLinePolicy.readout(displayedWeight: focusVM.weight, unit: unit).text)
-                    .font(.uplift.mono(11, weight: .medium))
-                    .foregroundStyle(Color.uplift.fgDim)
-                    .accessibilityIdentifier(AccessibilityID.focusPlates)
+                // Its own view: only this line redraws on each stepper tap (speed pass).
+                FocusPlateReadout(focusVM: focusVM)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1397,5 +1393,19 @@ struct FocusView: View {
                 }
             }
         }
+    }
+}
+
+/// Plate math for the weight on the stepper. Reads `focusVM.weight` here, not in
+/// FocusView's body, so a + or − tap redraws this line instead of the whole screen.
+struct FocusPlateReadout: View {
+    let focusVM: FocusViewModel
+
+    var body: some View {
+        // focusVM.weight is already in the display unit.
+        Text(PlateLinePolicy.readout(displayedWeight: focusVM.weight, unit: MassUnitPreferences.unit).text)
+            .font(.uplift.mono(11, weight: .medium))
+            .foregroundStyle(Color.uplift.fgDim)
+            .accessibilityIdentifier(AccessibilityID.focusPlates)
     }
 }
