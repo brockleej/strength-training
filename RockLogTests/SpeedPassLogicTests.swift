@@ -278,4 +278,40 @@ final class SpeedPassLogicTests: RockLogStoreTestCase {
         }
         XCTAssertNil(BarcodeImageGenerator.image(from: "  ", symbology: .qr))
     }
+
+    // MARK: - History all-time bests (cached per save)
+
+    func test_historyBests_matchDirectScan_andRefreshAfterASave() throws {
+        let context = container.mainContext
+        let a = Exercise.make(name: "Speed Hist A", dayType: .push, isCustom: true)
+        let b = Exercise.make(name: "Speed Hist B", dayType: .push, sortOrder: 1, isCustom: true)
+        context.insert(a); context.insert(b)
+        let s1 = finishedSession(a, daysAgo: 9, weight: 100, gym: nil, in: context)
+        let s2 = finishedSession(b, daysAgo: 5, weight: 60, gym: nil, in: context)
+        let s3 = finishedSession(a, daysAgo: 1, weight: 120, gym: nil, in: context)
+        let warm = SetRecord(setNumber: 0, weightLbs: 300, reps: 5)
+        warm.isWarmup = true
+        warm.exerciseRecord = s3.exerciseRecordsArray.first
+        context.insert(warm)
+        try context.save()
+
+        let vm = HistoryViewModel(modelContext: context)
+        let sessions = [s3, s2, s1]
+        let bests = vm.allTimeBests(for: sessions)
+        XCTAssertEqual(bests, SessionMath.allTimeBestE1RMs(across: sessions))
+        XCTAssertEqual(bests.count, 2)
+        _ = vm.allTimeBests(for: sessions)
+        XCTAssertEqual(vm.bestsComputeCount, 1, "Redraws reuse the answer")
+
+        XCTAssertEqual(vm.allTimeBests(for: [s3, s1]), SessionMath.allTimeBestE1RMs(across: [s3, s1]))
+        XCTAssertEqual(vm.bestsComputeCount, 2, "A different list recomputes")
+
+        let set = try XCTUnwrap(s1.exerciseRecordsArray.first?.setsArray.first)
+        set.weightLbs = 200
+        try context.save()   // the real save notification bumps the stamp
+        let after = vm.allTimeBests(for: [s3, s1])
+        XCTAssertEqual(vm.bestsComputeCount, 3, "An edited set recomputes")
+        XCTAssertEqual(after, SessionMath.allTimeBestE1RMs(across: [s3, s1]))
+        XCTAssertGreaterThan(after[a.id] ?? 0, bests[a.id] ?? 0)
+    }
 }

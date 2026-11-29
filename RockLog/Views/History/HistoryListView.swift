@@ -61,7 +61,7 @@ private struct HistoryContent: View {
 
     var body: some View {
         let grouped = viewModel.groupedSessions(from: sessions)
-        let allTimeBests = SessionMath.allTimeBestE1RMs(across: sessions)
+        let allTimeBests = viewModel.allTimeBests(for: sessions)
 
         List {
             if !sessions.isEmpty {

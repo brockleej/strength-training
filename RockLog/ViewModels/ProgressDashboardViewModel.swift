@@ -132,6 +132,9 @@ final class ProgressDashboardViewModel {
             sortBy: [SortDescriptor(\WorkoutSession.date, order: .forward)]
         )
         let storedSessions = (try? modelContext.fetch(sessionDescriptor)) ?? []
+        // Two batch fetches up front so the walk below reads sets from memory.
+        let warm = ModelWarmup.liftRecordsAndSets(in: modelContext)
+        defer { withExtendedLifetime(warm) {} }
         let storedExercises = (try? modelContext.fetch(
             FetchDescriptor<Exercise>(sortBy: [SortDescriptor(\Exercise.sortOrder)])
         )) ?? []
