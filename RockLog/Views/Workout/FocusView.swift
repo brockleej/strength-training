@@ -194,6 +194,9 @@ struct FocusView: View {
             isNoteEditing = false
         }
         .onChange(of: loggedSetIDs) { _, ids in
+            // Only build a prefill when the set being edited is gone. Every Log set
+            // changes these ids, and commitSet already applied a fresh prefill.
+            guard let editing = focusVM?.editingSetID, !ids.contains(editing) else { return }
             focusVM?.clearEditIfSetNoLongerListed(ids, restore: currentPrefill().0)
         }
         .sheet(isPresented: $showEditExercise) {
@@ -1067,8 +1070,10 @@ struct FocusView: View {
                 || exercise.loadMode == .assist
             ))
         let body = workoutVM.bodyWeightPoundsForLogging()
+        // One progression pass per prefill (it was computed twice).
+        let suggestion = workoutVM.suggestion(for: exercise, mode: workoutVM.selectedMode)
         let legacy = FocusTargetLogic.prefill(
-            suggestion: workoutVM.suggestion(for: exercise, mode: workoutVM.selectedMode),
+            suggestion: suggestion,
             recent: workoutVM.recentAverage(for: exercise, mode: workoutVM.selectedMode),
             lastBest: lastSessionBestSet(),
             sessionLast: nil,
@@ -1082,7 +1087,7 @@ struct FocusView: View {
             guard preferAssist else { return effective }
             return LoadMath.entered(fromEffective: effective, mode: .assist, bodyWeight: body)
         }
-        let suggestionPair = workoutVM.suggestion(for: exercise, mode: workoutVM.selectedMode).map {
+        let suggestionPair = suggestion.map {
             WeightReps(weight: asEntered($0.targetWeight), reps: $0.targetReps)
         }
         let resolved = StartingWeight.resolve(StartingWeight.Input(

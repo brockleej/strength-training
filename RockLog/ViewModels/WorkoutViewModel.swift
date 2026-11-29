@@ -1071,14 +1071,15 @@ final class WorkoutViewModel {
 
     /// Called after a set is persisted; fires the celebration when it's a PR.
     private func checkForPR(exercise: Exercise, weight: Double, reps: Int) {
+        // Once per lift per session, so skip the history walk after the first PR.
+        guard !celebratedExerciseIDsThisSession.contains(exercise.id) else { return }
+        let priorBest = priorBestE1RMSet(for: exercise)
         guard let outcome = PRDetection.celebration(
             newWeight: weight,
             newReps: reps,
-            priorBest: priorBestE1RMSet(for: exercise),
-            alreadyCelebrated: celebratedExerciseIDsThisSession.contains(exercise.id)
-        ) else { return }
-        // priorBest is non-nil whenever an outcome exists
-        let prior = priorBestE1RMSet(for: exercise)!
+            priorBest: priorBest,
+            alreadyCelebrated: false
+        ), let prior = priorBest else { return }
         celebratedExerciseIDsThisSession.insert(exercise.id)
         pendingCelebration = PRCelebrationContext(
             exerciseName: exercise.name,
@@ -1228,9 +1229,10 @@ final class WorkoutViewModel {
         if record.sets == nil { record.sets = [] }
         record.sets?.append(set)
         modelContext.insert(set)
+        // Haptic first so the tap feels instant; the save follows on the same turn.
+        HapticService.setLogged()
         setMutationEpoch &+= 1
         ModelSave.logged(modelContext, action: "WorkoutViewModel")
-        HapticService.setLogged()
         // Don't re-fire PR celebrations while fixing up an old session.
         if !isWarmup && !isRevisitingSavedSession {
             let load = set.effectiveLoadLbs()

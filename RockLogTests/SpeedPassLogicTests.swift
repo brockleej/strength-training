@@ -196,6 +196,31 @@ final class SpeedPassLogicTests: RockLogStoreTestCase {
         XCTAssertNil(cache.history.record, "No Endurance history")
     }
 
+    // MARK: - Log set
+
+    func test_prBanner_firesOncePerLift_evenAfterTheEarlyExit() throws {
+        let context = container.mainContext
+        let lift = Exercise.make(name: "Speed PR Lift", dayType: .push, isCustom: true)
+        context.insert(lift)
+        _ = finishedSession(lift, daysAgo: 2, weight: 100, gym: nil, in: context)
+        let today = WorkoutSession(dayType: .push, date: Date())
+        context.insert(today)
+        try context.save()
+        let vm = holdWorkoutViewModel(WorkoutViewModel(modelContext: context, healthKitService: HealthKitWorkoutService()))
+        vm.activeSession = today
+
+        vm.addSet(exercise: lift, weight: 95, reps: 5)
+        XCTAssertNil(vm.pendingCelebration)
+        vm.addSet(exercise: lift, weight: 110, reps: 5)
+        let pr = try XCTUnwrap(vm.pendingCelebration)
+        XCTAssertEqual(pr.previousWeight, 100, accuracy: 0.001)
+        XCTAssertEqual(pr.weightDelta, 10, accuracy: 0.001)
+        vm.pendingCelebration = nil
+        vm.addSet(exercise: lift, weight: 130, reps: 5)
+        XCTAssertNil(vm.pendingCelebration, "One PR banner per lift per session")
+        XCTAssertEqual(vm.currentRecord(for: lift)?.loggedSetsArray.count, 3, "Every set is still saved")
+    }
+
     // MARK: - Weigh-ins (fetched once per lift)
 
     func test_progression_usesTheWeighInFromEachWorkoutsDay() throws {
