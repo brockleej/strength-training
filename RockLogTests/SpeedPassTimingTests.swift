@@ -214,4 +214,36 @@ final class SpeedPassTimingTests: RockLogStoreTestCase {
         report("history_plus_stack_lookup", samples)
         XCTAssertEqual(samples.count, 40)
     }
+
+    /// Where Log set time goes: the save itself, the Focus redraw, and the list redraw.
+    func test_timing_logSetBreakdown() throws {
+        let fx = try makeFixture()
+        var add: [Double] = []
+        for n in 0..<10 {
+            add.append(ms { fx.viewModel.addSet(exercise: fx.lifts[n % 3], weight: 100, reps: 5) })
+        }
+        report("log_set_addSet_only", add)
+
+        let list = host(ExerciseListView(workoutVM: fx.viewModel))
+        var listRedraw: [Double] = []
+        for _ in 0..<10 {
+            listRedraw.append(ms {
+                fx.viewModel.setMutationEpoch &+= 1
+                fx.viewModel.currentRecord(for: fx.lifts[0])?.isCompleted = false
+                settle(list, passes: 1)
+            })
+        }
+        report("workout_list_redraw", listRedraw)
+        var rows: [Double] = []
+        for lift in fx.lifts {
+            rows.append(ms {
+                _ = fx.viewModel.suggestion(for: lift, mode: .highWeightLowReps)
+                _ = fx.viewModel.recentAverage(for: lift, mode: .highWeightLowReps)
+                _ = fx.viewModel.personalBestSummary(for: lift)
+                _ = fx.viewModel.hasTrainingHistory(for: lift)
+            })
+        }
+        report("workout_list_row_math", rows)
+        XCTAssertEqual(add.count, 10)
+    }
 }
