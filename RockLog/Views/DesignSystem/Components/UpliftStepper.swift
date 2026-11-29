@@ -33,7 +33,8 @@ struct UpliftStepper: View {
     /// Optional menu behind the ± step hint (Focus: step size and machine steps).
     var stepMenu: (() -> AnyView)? = nil
     var stepMenuLabel: String? = nil
-    var stepMenuAccessibilityLabel: String? = nil
+    /// Spoken after the step label, e.g. the machine-steps setting.
+    var stepMenuAccessibilityValue: String? = nil
     var stepMenuIdentifier: String? = nil
     var icon: String? = nil            // corner glyph, e.g. "scalemass.fill"
     var iconTint: Color = .uplift.fgMuted
@@ -175,7 +176,8 @@ struct UpliftStepper: View {
                     .padding(.vertical, 4)
                     .contentShape(Rectangle())
                 }
-                .accessibilityLabel(stepMenuAccessibilityLabel ?? "Weight step \(StepperLogic.format(step)) \(stepUnitWord)")
+                .accessibilityLabel("Weight step \(StepperLogic.format(step)) \(stepUnitWord), tap to change step")
+                .accessibilityValue(stepMenuAccessibilityValue ?? "")
                 .accessibilityIdentifier(stepMenuIdentifier ?? "")
             }
         } else if let targetDelta {

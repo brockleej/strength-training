@@ -661,7 +661,7 @@ struct FocusView: View {
                 flagIdentifier: AccessibilityID.focusAssist,
                 stepMenu: { AnyView(stepMenuContent(focusVM)) },
                 stepMenuLabel: "± \(StepperLogic.format(focusVM.weightStep)) \(unit.rawValue)",
-                stepMenuAccessibilityLabel: "Weight step \(StepperLogic.format(focusVM.weightStep)) \(unit.rawValue). \(machineStepsPillText). Opens step size and machine steps",
+                stepMenuAccessibilityValue: "\(machineStepsPillText). Opens step size and machine steps",
                 stepMenuIdentifier: AccessibilityID.stackOverride,
                 icon: "scalemass.fill",
                 iconTint: .uplift.weightTint
