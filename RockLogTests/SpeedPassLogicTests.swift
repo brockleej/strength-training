@@ -1,0 +1,145 @@
+//
+//  SpeedPassLogicTests.swift
+//  RockLogTests
+//
+//  Nov 29 speed pass: the faster lookups must give the same answers as the
+//  old full-table ones. Synthetic data only.
+//
+
+import XCTest
+import SwiftData
+@testable import RockLog
+
+@MainActor
+final class SpeedPassLogicTests: RockLogStoreTestCase {
+
+    override func tearDown() {
+        AppDefaults.local.removeObject(forKey: GymLibrary.activeKey)
+        super.tearDown()
+    }
+
+    private func finishedSession(_ lift: Exercise, daysAgo: Double, weight: Double, gym: UUID?, in context: ModelContext) -> WorkoutSession {
+        let session = WorkoutSession(dayType: .push, date: Date().addingTimeInterval(-daysAgo * 86_400))
+        session.isCompleted = true
+        session.gymID = gym
+        context.insert(session)
+        let record = ExerciseRecord(trainingMode: .highWeightLowReps, sortOrder: 0)
+        record.exercise = lift
+        record.session = session
+        context.insert(record)
+        session.exerciseRecords = [record]
+        let set = SetRecord(setNumber: 1, weightLbs: weight, reps: 5)
+        set.completedAt = session.date
+        set.exerciseRecord = record
+        context.insert(set)
+        record.sets = [set]
+        return session
+    }
+
+    // MARK: - Gym backfill (filtered fetch)
+
+    func test_backfill_fillsOnlySessionsWithoutAGym() throws {
+        let context = container.mainContext
+        let lift = Exercise.make(name: "Speed Backfill Lift", dayType: .push, isCustom: true)
+        context.insert(lift)
+        let travel = Gym(name: "Travel Gym", sortOrder: 1)
+        context.insert(travel)
+        let old = finishedSession(lift, daysAgo: 3, weight: 100, gym: nil, in: context)
+        old.gymName = ""
+        let away = finishedSession(lift, daysAgo: 2, weight: 100, gym: travel.id, in: context)
+        away.gymName = "Travel Gym"
+        try context.save()
+
+        let home = GymLibrary.ensureHome(in: context)
+        XCTAssertEqual(old.gymID, home.id, "A session from before the gym field counts as Home")
+        XCTAssertEqual(old.gymName, home.name)
+        XCTAssertEqual(away.gymID, travel.id, "A session at another gym is left alone")
+        XCTAssertEqual(away.gymName, "Travel Gym")
+        XCTAssertFalse(GymLibrary.backfillEmptySessions(home: home, in: context), "Nothing left to fill")
+        XCTAssertEqual(GymLibrary.ensureHome(in: context).id, home.id, "Home is stable")
+    }
+
+    // MARK: - Machine steps (per-lift fetch)
+
+    /// The old code fetched every profile and let GymStackLookup pick. The new
+    /// code fetches this lift's rows only. Same answer for every lift and gym.
+    func test_stackResolved_matchesFullTableLookup() throws {
+        let context = container.mainContext
+        let home = GymLibrary.ensureHome(in: context)
+        let travel = Gym(name: "Travel Gym", sortOrder: 1)
+        context.insert(travel)
+        var lifts: [Exercise] = []
+        for i in 0..<5 {
+            let lift = Exercise.make(name: "Speed Stack \(i)", dayType: .push, sortOrder: i, isCustom: true)
+            context.insert(lift)
+            lifts.append(lift)
+        }
+        func add(_ gym: UUID, _ lift: Exercise, step: Double, age: Double) {
+            let p = MachineStackProfile(gymID: gym, exerciseID: lift.id)
+            p.stepPounds = step
+            p.updatedAt = Date().addingTimeInterval(-age)
+            context.insert(p)
+        }
+        add(home.id, lifts[0], step: 5, age: 100)
+        add(home.id, lifts[0], step: 10, age: 10)      // conflict: newer row wins
+        add(travel.id, lifts[0], step: 2.5, age: 50)
+        add(home.id, lifts[1], step: 7.5, age: 5)      // home only
+        add(travel.id, lifts[2], step: 15, age: 5)     // travel only
+        add(home.id, lifts[3], step: 0, age: 5)        // inactive row
+        try context.save()
+
+        func oldResolve(_ lift: Exercise) -> StackDefinition? {
+            let gyms = (try? context.fetch(FetchDescriptor<Gym>())) ?? []
+            let all = ((try? context.fetch(FetchDescriptor<MachineStackProfile>())) ?? []).map {
+                StackCandidate(id: $0.id, gymID: $0.gymID, exerciseID: $0.exerciseID, updatedAt: $0.updatedAt, stack: $0.definition)
+            }
+            return GymStackLookup.resolve(
+                exerciseID: lift.id,
+                gymID: GymLibrary.activeID(in: context),
+                homeGymID: gyms.first(where: \.isHome)?.id,
+                profiles: all
+            )
+        }
+
+        for active in [home, travel] {
+            GymLibrary.select(active)
+            for lift in lifts {
+                XCTAssertEqual(
+                    StackProfileStore.resolved(exerciseID: lift.id, in: context),
+                    oldResolve(lift),
+                    "\(lift.name) at \(active.name)"
+                )
+            }
+        }
+        GymLibrary.select(home)
+        XCTAssertEqual(StackProfileStore.resolved(exerciseID: lifts[0].id, in: context)?.step, 10)
+        GymLibrary.select(travel)
+        XCTAssertEqual(StackProfileStore.resolved(exerciseID: lifts[1].id, in: context)?.step, 7.5, "Travel falls back to Home")
+        XCTAssertNil(StackProfileStore.resolved(exerciseID: lifts[4].id, in: context))
+    }
+
+    // MARK: - Weigh-ins (fetched once per lift)
+
+    func test_progression_usesTheWeighInFromEachWorkoutsDay() throws {
+        let context = container.mainContext
+        let savedSetting = BodyWeightPreferences.pounds
+        AppDefaults.local.removeObject(forKey: BodyWeightPreferences.poundsKey)
+        defer { BodyWeightPreferences.pounds = savedSetting }
+        let lift = Exercise.make(name: "Speed Added Lift", dayType: .push, isCustom: true)
+        context.insert(lift)
+        context.insert(BodyMetricEntry(kind: .weight, value: 180, date: Date().addingTimeInterval(-20 * 86_400), note: ""))
+        context.insert(BodyMetricEntry(kind: .weight, value: 200, date: Date().addingTimeInterval(-6 * 86_400), note: ""))
+        for (days, added) in [(12.0, 20.0), (4.0, 20.0)] {
+            let session = finishedSession(lift, daysAgo: days, weight: added, gym: nil, in: context)
+            let set = try XCTUnwrap(session.exerciseRecordsArray.first?.setsArray.first)
+            set.loadModeRaw = LoadMode.added.rawValue
+        }
+        try context.save()
+
+        let avg = try XCTUnwrap(ProgressionService.recentAverage(for: lift, mode: .highWeightLowReps))
+        XCTAssertEqual(avg.sessionCount, 2)
+        // 180+20 twelve days ago, 200+20 four days ago: both weigh-ins still apply.
+        XCTAssertGreaterThanOrEqual(avg.weight, 195)
+        XCTAssertLessThanOrEqual(avg.weight, 225)
+    }
+}

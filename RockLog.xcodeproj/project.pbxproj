@@ -83,6 +83,7 @@
 		F6C0A0013C0B000000000002 /* Build122Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C0A0013C0B000000000001 /* Build122Tests.swift */; };
 		F6C0A0013C0C000000000002 /* SlimBuildTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C0A0013C0C000000000001 /* SlimBuildTests.swift */; };
 		F6C0A0013C0C000000000004 /* SpeedPassTimingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C0A0013C0C000000000003 /* SpeedPassTimingTests.swift */; };
+		F6C0A0013C0C000000000006 /* SpeedPassLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C0A0013C0C000000000005 /* SpeedPassLogicTests.swift */; };
 		C3B0A0023C0B000000000002 /* SplitImportEdgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3B0A0023C0B000000000001 /* SplitImportEdgeTests.swift */; };
 		C3B0A0033C0B000000000002 /* WorkoutEdgeCaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3B0A0033C0B000000000001 /* WorkoutEdgeCaseTests.swift */; };
 		C3B0A0043C0B000000000002 /* PastBuildRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3B0A0043C0B000000000001 /* PastBuildRegressionTests.swift */; };
@@ -212,6 +213,7 @@
 		F6C0A0013C0B000000000001 /* Build122Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Build122Tests.swift; sourceTree = "<group>"; };
 		F6C0A0013C0C000000000001 /* SlimBuildTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlimBuildTests.swift; sourceTree = "<group>"; };
 		F6C0A0013C0C000000000003 /* SpeedPassTimingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedPassTimingTests.swift; sourceTree = "<group>"; };
+		F6C0A0013C0C000000000005 /* SpeedPassLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedPassLogicTests.swift; sourceTree = "<group>"; };
 		C3B0A0023C0B000000000001 /* SplitImportEdgeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitImportEdgeTests.swift; sourceTree = "<group>"; };
 		C3B0A0033C0B000000000001 /* WorkoutEdgeCaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutEdgeCaseTests.swift; sourceTree = "<group>"; };
 		C3B0A0043C0B000000000001 /* PastBuildRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PastBuildRegressionTests.swift; sourceTree = "<group>"; };
@@ -484,6 +486,7 @@
 				F6C0A0013C0B000000000001 /* Build122Tests.swift */,
 				F6C0A0013C0C000000000001 /* SlimBuildTests.swift */,
 				F6C0A0013C0C000000000003 /* SpeedPassTimingTests.swift */,
+				F6C0A0013C0C000000000005 /* SpeedPassLogicTests.swift */,
 				C3B0A0023C0B000000000001 /* SplitImportEdgeTests.swift */,
 				C3B0A0033C0B000000000001 /* WorkoutEdgeCaseTests.swift */,
 				C3B0A0043C0B000000000001 /* PastBuildRegressionTests.swift */,
@@ -964,6 +967,7 @@
 				F6C0A0013C0B000000000002 /* Build122Tests.swift in Sources */,
 				F6C0A0013C0C000000000002 /* SlimBuildTests.swift in Sources */,
 				F6C0A0013C0C000000000004 /* SpeedPassTimingTests.swift in Sources */,
+				F6C0A0013C0C000000000006 /* SpeedPassLogicTests.swift in Sources */,
 				C3B0A0023C0B000000000002 /* SplitImportEdgeTests.swift in Sources */,
 				C3B0A0033C0B000000000002 /* WorkoutEdgeCaseTests.swift in Sources */,
 				C3B0A0043C0B000000000002 /* PastBuildRegressionTests.swift in Sources */,

@@ -58,13 +58,15 @@ extension ProgressionService {
                     && $0.session?.id != excludingSessionID
             }
         let kept = recordsForActiveGym(completed, exercise: exercise)
+        // Weigh-ins are the same for every workout: fetch them once per lift,
+        // not once per past workout (speed pass; same numbers as before).
+        let weighIns = (try? exercise.modelContext?.fetch(FetchDescriptor<BodyMetricEntry>()))?
+            .filter { $0.kind == .weight }
+            .map { LoadMath.WeighIn(date: $0.date, pounds: $0.value) } ?? []
         return kept
             .sorted { isNewerForProgression($0, than: $1) }
             .compactMap { record in
                 guard let sessionDate = record.session?.date else { return nil }
-                let weighIns = (try? exercise.modelContext?.fetch(FetchDescriptor<BodyMetricEntry>()))?
-                    .filter { $0.kind == .weight }
-                    .map { LoadMath.WeighIn(date: $0.date, pounds: $0.value) } ?? []
                 let sets = record.setsArray.map { swiftDataSet in
                     let asOf = swiftDataSet.completedAt
                     let body = swiftDataSet.bodyWeightUsedLbs > 0

@@ -146,7 +146,10 @@ enum StackProfileStore {
         let gyms = (try? context.fetch(FetchDescriptor<Gym>())) ?? []
         let home = gyms.first(where: \.isHome)?.id
         let active = GymLibrary.activeID(in: context)
-        let profiles = ((try? context.fetch(FetchDescriptor<MachineStackProfile>())) ?? []).map {
+        // Only this lift's rows. GymStackLookup filters by lift anyway, so the result is unchanged.
+        let lift = exerciseID
+        let forLift = FetchDescriptor<MachineStackProfile>(predicate: #Predicate { $0.exerciseID == lift })
+        let profiles = ((try? context.fetch(forLift)) ?? []).map {
             StackCandidate(id: $0.id, gymID: $0.gymID, exerciseID: $0.exerciseID, updatedAt: $0.updatedAt, stack: $0.definition)
         }
         return GymStackLookup.resolve(

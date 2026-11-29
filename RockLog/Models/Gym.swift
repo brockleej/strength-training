@@ -62,7 +62,10 @@ enum GymLibrary {
     @MainActor
     @discardableResult
     static func backfillEmptySessions(home: Gym, in context: ModelContext) -> Bool {
-        let sessions = (try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []
+        // Only rows still missing a gym. Every Focus redraw reaches this through
+        // activeID, so it must not load the whole workout table (Nov 29 speed pass).
+        let missing = FetchDescriptor<WorkoutSession>(predicate: #Predicate { $0.gymID == nil })
+        let sessions = (try? context.fetch(missing)) ?? []
         var changed = false
         for session in sessions where session.gymID == nil {
             session.gymID = home.id
