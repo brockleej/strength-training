@@ -22,6 +22,8 @@ struct ExerciseListView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Query(sort: \Gym.sortOrder) private var gyms: [Gym]
     @State private var focusLaunch: FocusLaunch?
+    /// Per-row progression numbers, kept until that lift's history changes (speed pass).
+    @State private var rowCache = ExerciseListRowCache()
     /// Shared secondary line for all rows: last recipe (default) or progression target.
     @AppStorage("exerciseListSecondaryMode") private var secondaryModeRaw: String =
         ExerciseListRow.SecondaryMode.recipe.rawValue
@@ -444,7 +446,9 @@ struct ExerciseListView: View {
     }
 
     private var exerciseListSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        // Build the sections once per redraw (it was rebuilt for every header).
+        let sections = self.sections
+        return VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
                 if sections.count > 1 {
                     Text("\(section.dayType.rawValue) exercises")
@@ -725,13 +729,23 @@ struct ExerciseListView: View {
         return .pending(number: number)
     }
 
-    private func rowData(for exercise: Exercise) -> (
-        targetWeight: Double?,
-        targetReps: Int?,
-        lastSessionSummary: String?,
-        personalBestSummary: String?,
-        hasHistory: Bool
-    ) {
+    private func rowData(for exercise: Exercise) -> ExerciseListRowCache.RowData {
+        let key = ExerciseListRowCache.Key(
+            exerciseID: exercise.id,
+            mode: workoutVM.selectedMode,
+            sessionID: workoutVM.activeSession?.id,
+            recordCount: exercise.recordsArray.count,
+            prefersAssist: ExerciseAssistPreferences.prefersAssist(for: exercise.id),
+            bodyWeight: BodyWeightPreferences.pounds,
+            gymRaw: AppDefaults.local.string(forKey: GymLibrary.activeKey),
+            historyRevision: HistoryRevision.of(workoutVM.modelContext).value
+        )
+        return rowCache.value(for: key) { computeRowData(for: exercise) }
+    }
+
+    /// The numbers on one row. Only prior finished sessions feed them, so a set
+    /// logged today does not change them.
+    private func computeRowData(for exercise: Exercise) -> ExerciseListRowCache.RowData {
         let lastRecord = exercise.lastCompletedRecord(
             mode: workoutVM.selectedMode,
             excludingSessionID: workoutVM.activeSession?.id
@@ -748,7 +762,7 @@ struct ExerciseListView: View {
             target = max(0, bw - effective)
         }
         let hasHistory = workoutVM.hasTrainingHistory(for: exercise)
-        return (
+        return ExerciseListRowCache.RowData(
             targetWeight: target,
             targetReps: suggestion?.targetReps ?? recent?.reps,
             lastSessionSummary: summary,
@@ -777,4 +791,43 @@ private struct FocusLaunch: Hashable, Identifiable {
     let exerciseID: UUID
     let startIndex: Int
     var id: UUID { exerciseID }
+}
+
+/// Row numbers for the workout list, one entry per lift. Logging a set redraws
+/// the list (it stays alive under Focus); without this every row re-ran the
+/// progression math over its whole history on each Log set.
+@MainActor
+final class ExerciseListRowCache {
+    struct Key: Equatable {
+        var exerciseID: UUID
+        var mode: TrainingMode
+        var sessionID: UUID?
+        /// A new record (first set today, a finished or deleted workout) changes this.
+        var recordCount: Int
+        var prefersAssist: Bool
+        var bodyWeight: Double
+        /// Gym switch, or any save outside the open workout (an edited past set, a weigh-in).
+        var gymRaw: String? = nil
+        var historyRevision: Int = 0
+    }
+
+    struct RowData: Equatable {
+        var targetWeight: Double?
+        var targetReps: Int?
+        var lastSessionSummary: String?
+        var personalBestSummary: String?
+        var hasHistory: Bool
+    }
+
+    private var entries: [UUID: (key: Key, data: RowData)] = [:]
+    /// Number of rows actually computed. Tests read this.
+    private(set) var computeCount = 0
+
+    func value(for key: Key, compute: () -> RowData) -> RowData {
+        if let hit = entries[key.exerciseID], hit.key == key { return hit.data }
+        computeCount += 1
+        let data = compute()
+        entries[key.exerciseID] = (key, data)
+        return data
+    }
 }

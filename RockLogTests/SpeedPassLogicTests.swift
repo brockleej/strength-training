@@ -196,6 +196,26 @@ final class SpeedPassLogicTests: RockLogStoreTestCase {
         XCTAssertNil(cache.history.record, "No Endurance history")
     }
 
+    // MARK: - Workout list row cache
+
+    func test_listRowCache_reusesRowsUntilTheKeyChanges() {
+        let cache = ExerciseListRowCache()
+        let id = UUID()
+        var key = ExerciseListRowCache.Key(exerciseID: id, mode: .highWeightLowReps, sessionID: UUID(), recordCount: 3, prefersAssist: false, bodyWeight: 180)
+        let first = ExerciseListRowCache.RowData(targetWeight: 100, targetReps: 5, lastSessionSummary: "95×5", personalBestSummary: "100×5", hasHistory: true)
+        XCTAssertEqual(cache.value(for: key) { first }, first)
+        XCTAssertEqual(cache.value(for: key) { XCTFail("must reuse"); return first }, first)
+        XCTAssertEqual(cache.computeCount, 1)
+        key.recordCount = 4
+        let second = ExerciseListRowCache.RowData(targetWeight: 105, targetReps: 5, lastSessionSummary: "100×5", personalBestSummary: "105×5", hasHistory: true)
+        XCTAssertEqual(cache.value(for: key) { second }, second)
+        key.prefersAssist = true
+        _ = cache.value(for: key) { second }
+        key.mode = .lowWeightHighReps
+        _ = cache.value(for: key) { second }
+        XCTAssertEqual(cache.computeCount, 4)
+    }
+
     // MARK: - Log set
 
     func test_prBanner_firesOncePerLift_evenAfterTheEarlyExit() throws {
