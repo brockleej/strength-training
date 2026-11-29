@@ -122,8 +122,6 @@ final class WorkoutViewModel {
 
     var restExerciseName: String = "Rest"
     private var restAlert: RestAlertState?
-    private var restStartedAt: Date?
-    private var restExerciseID: UUID?
     /// The workout list asks for the reorder sheet. Focus and the list share it.
     var presentSessionReorder = false
     /// Same-weight carry for the live session. Not stored. A finished-workout edit leaves this empty.
@@ -244,7 +242,6 @@ final class WorkoutViewModel {
 
     func skipRest() {
         circuitBreak = nil
-        recordRestSampleIfNeeded(endedAt: .now)
         if var state = restAlert {
             let effects = RestAlertPolicy.onSkip(&state)
             restAlert = nil
@@ -259,8 +256,6 @@ final class WorkoutViewModel {
     private func beginRest(seconds: Double, exercise: Exercise?) {
         let now = Date()
         restExerciseName = exercise?.name ?? "Rest"
-        restExerciseID = exercise?.id
-        restStartedAt = now
         let state = RestAlertState.started(now: now, duration: max(1, seconds))
         restAlert = state
         RestTimerSoundService.prepareIfNeeded()
@@ -272,16 +267,6 @@ final class WorkoutViewModel {
     private func silenceRestIfCallConnected() {
         guard RestCallMonitor.shared.hasConnectedCall, let state = restAlert else { return }
         RestAlertRuntime.apply(RestAlertPolicy.onCallBegan(state), exerciseName: restExerciseName)
-    }
-
-    private func recordRestSampleIfNeeded(endedAt: Date) {
-        guard RestAlertPreferences.learningEnabled,
-              let started = restStartedAt,
-              let id = restExerciseID
-        else { return }
-        let elapsed = Int(endedAt.timeIntervalSince(started).rounded())
-        RestSampleStore.record(elapsed, for: id)
-        restStartedAt = nil
     }
 
     // MARK: - Rest countdown audio monitor
@@ -313,7 +298,6 @@ final class WorkoutViewModel {
         restAlert = state
         RestAlertRuntime.apply(effects, exerciseName: restExerciseName)
         guard effects.endActivity else { return }
-        recordRestSampleIfNeeded(endedAt: .now)
         // Leave the end date up long enough for the chirp to start, then clear the card.
         restMonitorTask?.cancel()
         restMonitorTask = Task { @MainActor [weak self] in

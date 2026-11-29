@@ -433,7 +433,6 @@ struct SeedData {
             }
         }
         RestTimerPreferences.copyExerciseSetting(from: old, to: fresh)
-        RestSampleStore.copySamples(from: old, to: fresh)
     }
 
     static func expandDayPlans(_ plans: [DayPlanBackup], repairs: [UUID: [UUID]]) -> [DayPlanBackup] {

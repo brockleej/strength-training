@@ -11,8 +11,4 @@ enum FeatureFlags {
 
     /// Typing a machine's pin list is not finished. Step choices still work.
     static var pinListEditor: Bool { false }
-
-    /// Asking to change a lift's rest from past rests is not finished.
-    /// The settings switch stays hidden, and samples are not recorded.
-    static var restLearningPrompts: Bool { false }
 }

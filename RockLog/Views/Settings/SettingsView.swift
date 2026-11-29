@@ -51,8 +51,6 @@ struct SettingsView: View {
     private var startingWeightRaw: String = StartingWeightChoice.lastTime.rawValue
     @AppStorage(RestAlertPreferences.tapAtTenKey)
     private var tapAtTen: Bool = false
-    @AppStorage(RestAlertPreferences.learningKey)
-    private var restLearningEnabled: Bool = false
     @Query(sort: \Gym.sortOrder) private var gyms: [Gym]
     @State private var newGymName = ""
     @State private var gymPendingDelete: Gym?
@@ -399,13 +397,6 @@ struct SettingsView: View {
                     }
                     .tint(Color.uplift.accent)
                     .accessibilityIdentifier(AccessibilityID.settingsTapAtTen)
-
-                    if FeatureFlags.restLearningPrompts {
-                        Toggle(isOn: $restLearningEnabled) {
-                            Label("Learn rest from what you take", systemImage: "brain")
-                        }
-                        .tint(Color.uplift.accent)
-                    }
 
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {

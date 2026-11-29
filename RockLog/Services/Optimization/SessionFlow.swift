@@ -323,7 +323,7 @@ nonisolated enum WarmupPolicy {
     }
 }
 
-// MARK: - Rest seed and learning
+// MARK: - Rest seed
 
 nonisolated enum RestSeed {
     static func seconds(name: String, muscles: String, settingsFallback: Int) -> Int {
@@ -346,28 +346,5 @@ nonisolated enum RestSeed {
 
     private static func containsAny(_ haystack: String, _ needles: [String]) -> Bool {
         needles.contains { haystack.contains($0) }
-    }
-}
-
-nonisolated enum RestLearning {
-    static let minimumSamples = 8
-    static let ignoreBelow = 10
-    static let ignoreAbove = 600
-    static let minimumShift = 15
-
-    /// Median of the kept samples, when it is far enough from the saved default
-    /// to be worth one ask. Nil means stay quiet.
-    static func offer(
-        samples: [Int],
-        savedDefault: Int,
-        enabled: Bool,
-        alreadyOfferedThisSession: Bool
-    ) -> Int? {
-        guard enabled, !alreadyOfferedThisSession else { return nil }
-        let kept = samples.filter { $0 >= ignoreBelow && $0 <= ignoreAbove }.sorted()
-        guard kept.count >= minimumSamples else { return nil }
-        let median = kept[kept.count / 2]
-        guard abs(median - savedDefault) >= minimumShift else { return nil }
-        return median
     }
 }

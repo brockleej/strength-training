@@ -1146,7 +1146,6 @@ final class SplitPersistenceTests: RockLogStoreTestCase {
         defer {
             UserDefaults.standard.removeObject(forKey: SeedData.dayPlanSnapshotKey)
             RestTimerPreferences.discardExerciseSetting(shared)
-            RestSampleStore.discard(exerciseID: shared)
         }
 
         let first = Exercise.make(name: "UI First Duplicate", dayType: .push, muscleGroup: "Chest", isCustom: true)
@@ -1176,11 +1175,9 @@ final class SplitPersistenceTests: RockLogStoreTestCase {
         session.suppressExercise(id: shared)
 
         RestTimerPreferences.setEnabled(false, forExercise: shared)
-        RestSampleStore.record(90, for: shared)
         try context.save()
         defer {
             RestTimerPreferences.discardExerciseSetting(later.id)
-            RestSampleStore.discard(exerciseID: later.id)
         }
 
         let backup = AppBackup(
@@ -1217,7 +1214,6 @@ final class SplitPersistenceTests: RockLogStoreTestCase {
 
         XCTAssertFalse(RestTimerPreferences.isEnabled(forExercise: shared))
         XCTAssertFalse(RestTimerPreferences.isEnabled(forExercise: fetchedLater.id))
-        XCTAssertEqual(RestSampleStore.samples(for: fetchedLater.id), [90])
     }
 
     func test_reassignDuplicateExerciseIDs_keepsEveryExerciseRecord() throws {
