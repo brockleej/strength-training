@@ -1,6 +1,23 @@
 # TestFlight — What to Test
 
-## 1.2.2 (1) — draft, not uploaded
+## 1.2.3 (1) — paste this block
+
+```
+What's new in 1.2.3: A slimmer, faster RockLog. Logging a set and opening History should feel quicker. The exercise screen is less cluttered: Prev / Next sit in the header with a small heart-rate chip, Load type moved into the ••• menu, Machine steps open from the weight step hint, rest shows as a small pill when you're not resting, Assist and Sides only show when a lift uses them, last time, plates and warm-up share one line, and the note is a 📝 icon by the lift name. The swipe hint hides after a few workouts. A new PR now shows a banner instead of fireworks. Set 2 now fills in from set 1. Settings is shorter.
+
+Please try:
+1) Log a few sets in a workout. Set 2 should start with set 1's weight and reps. Then open History and see that it loads quickly.
+2) On a lift, use Prev / Next in the header, check the heart-rate chip, and find Load type under •••.
+3) Tap the weight step hint and pick Machine steps. Tap the rest pill to start rest; +15, −15 and Skip should work.
+4) Open a lift with a note (tap 📝) and one with Assist or Sides. Tap Warm-up ▸ on the last-time line.
+5) Beat a best on any lift and look for the PR banner.
+6) Open Settings and look around. Open RockCoach, scan your gym pass barcode.
+Take a screenshot of anything that looks off.
+```
+
+---
+
+## 1.2.2 (1) — uploaded Nov 26, 2026
 
 ```
 What's new in 1.2.2: What's Next and the Start button show the A/B week of each planned workout (Lower A, Upper B, Start Lower A). After you tap Done on a lift, the next lift shows "… done · Edit sets" so you can jump right back and fix a set; done lifts on the workout list say Edit and still open. A lift with a machine step (Machine steps → Every 10 lb / Every 15 lb) now moves the weight + and − by that step. Planned-workout files can carry each machine's step, and importing one rounds its targets to that step.

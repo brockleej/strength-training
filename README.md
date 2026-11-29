@@ -260,7 +260,19 @@ Current builds for the internal groups (Lee Only and Friends):
 - **1.1 (1)** — built from `fae17c6` on Oct 30, 2026.
 - **1.2 (1)** — built from branch `cursor/rocklog-1.2` on Oct 31, 2026. Xcode Cloud was at its monthly limit, so this build was archived on a local Mac and uploaded to App Store Connect by hand. It is not on `main` yet.
 - **1.2.1 (2)** — patch on `cursor/rocklog-1.2`. Marketing version in the RockLog target is 1.2.1, build 2 (build 1 was never uploaded). Uploaded by hand Nov 14, 2026 to Lee Only; the Friends group received it automatically.
-- **1.2.2 (1)** — on branch `cursor/rocklog-1.2.2`, built on top of 1.2.1. Marketing version 1.2.2, build 1. Not uploaded.
+- **1.2.2 (1)** — on branch `cursor/rocklog-1.2.2`, built on top of 1.2.1. Uploaded by hand Nov 26, 2026; Friends and Lee Only have it.
+- **1.2.3 (1)** — on branch `cursor/rocklog-slim`, built on top of 1.2.2. Marketing version 1.2.3, build 1. Uploaded by hand Nov 29, 2026 to the Friends group.
+
+### What's new in 1.2.3
+
+A slimmer, faster, less cluttered build (Lee's picks, Nov 29, 2026):
+
+- **Faster.** Logging a set, the workout list and History do less work each time, so they respond quicker.
+- **Cleaner exercise screen.** Prev / Next sit in the header with a one-line heart-rate chip. Load type moved into the ••• menu. Machine steps open from the weight step hint. Rest shows as a small pill when idle (tap to start rest, hold to turn auto-rest on or off). Assist and Sides show only when a lift uses them. Last time, plates and warm-up share one line. The note is a 📝 icon by the lift name. The swipe hint hides after a few workouts.
+- **PR banner** instead of fireworks.
+- **Set 2 fills in from set 1** instead of opening at 0 lb × 10.
+- **Shorter Settings.** Five settings that were rarely changed now use one fixed value.
+- **Removed:** the hidden half-built parts (rest learning, a pin-list stub, the old barcode migration) and the unused program export code. Backups, planned-workout files and RockCoach files are unchanged.
 
 ### What's new in 1.2.2
 
