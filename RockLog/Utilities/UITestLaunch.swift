@@ -152,6 +152,8 @@ enum UITestLaunch {
         defaults.set(SplitScheduleMode.rolling.rawValue, forKey: SplitSchedulePreferences.modeKey)
         defaults.removeObject(forKey: SeedData.splitSnapshotKey)
         defaults.removeObject(forKey: SeedData.dayPlanSnapshotKey)
+        // Each UI test starts like a first workout: the swipe hint shows.
+        defaults.removeObject(forKey: SwipeHintPolicy.key)
 
         switch preset {
         case .empty:
