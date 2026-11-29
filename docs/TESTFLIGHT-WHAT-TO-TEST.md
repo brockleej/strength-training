@@ -1,15 +1,15 @@
 # TestFlight — What to Test
 
-## 1.2.3 (1) — paste this block
+## 1.2.3 (1) — pasted Nov 29, 2026 (TestFlight rejects emoji, so no 📝 here)
 
 ```
-What's new in 1.2.3: A slimmer, faster RockLog. Logging a set and opening History should feel quicker. The exercise screen is less cluttered: Prev / Next sit in the header with a small heart-rate chip, Load type moved into the ••• menu, Machine steps open from the weight step hint, rest shows as a small pill when you're not resting, Assist and Sides only show when a lift uses them, last time, plates and warm-up share one line, and the note is a 📝 icon by the lift name. The swipe hint hides after a few workouts. A new PR now shows a banner instead of fireworks. Set 2 now fills in from set 1. Settings is shorter.
+What's new in 1.2.3: A slimmer, faster RockLog. Logging a set and opening History should feel quicker. The exercise screen is less cluttered: Prev / Next sit in the header with a small heart-rate chip, Load type moved into the ••• menu, Machine steps open from the weight step hint, rest shows as a small pill when you're not resting, Assist and Sides only show when a lift uses them, last time, plates and warm-up share one line, and the note is a small note icon by the lift name. The swipe hint hides after a few workouts. A new PR now shows a banner instead of fireworks. Set 2 now fills in from set 1. Settings is shorter.
 
 Please try:
 1) Log a few sets in a workout. Set 2 should start with set 1's weight and reps. Then open History and see that it loads quickly.
 2) On a lift, use Prev / Next in the header, check the heart-rate chip, and find Load type under •••.
 3) Tap the weight step hint and pick Machine steps. Tap the rest pill to start rest; +15, −15 and Skip should work.
-4) Open a lift with a note (tap 📝) and one with Assist or Sides. Tap Warm-up ▸ on the last-time line.
+4) Open a lift with a note (tap the note icon) and one with Assist or Sides. Tap Warm-up ▸ on the last-time line.
 5) Beat a best on any lift and look for the PR banner.
 6) Open Settings and look around. Open RockCoach, scan your gym pass barcode.
 Take a screenshot of anything that looks off.
