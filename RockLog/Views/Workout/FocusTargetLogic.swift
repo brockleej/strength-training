@@ -42,7 +42,7 @@ enum FocusTargetLogic {
         sessionLast: SessionLastSet? = nil,
         /// Last session’s set for the *next* set number (1-based index into prior session).
         historicalSet: SessionLastSet? = nil,
-        prefillMode: SetPrefillMode = SetPrefillPreferences.defaultMode,
+        prefillMode: SetPrefillMode = FixedSettings.setPrefillMode,
         preferAssistance: Bool = false,
         bodyWeightLbs: Double = 0
     ) -> Prefill {

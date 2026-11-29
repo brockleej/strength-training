@@ -46,14 +46,6 @@ final class Stage3LogicTests: RockLogStoreTestCase {
         XCTAssertNil(ActiveWorkoutBarCopy.line(sessionStarted: nil, restEnd: nil, now: now))
     }
 
-    func test_appearance_darkIsTheDefaultAndSystemClearsTheOverride() {
-        XCTAssertEqual(AppearanceChoice.dark.colorScheme, .dark)
-        XCTAssertNil(AppearanceChoice.system.colorScheme)
-        XCTAssertEqual(AppearanceChoice.light.colorScheme, .light)
-        UserDefaults.standard.removeObject(forKey: AppearanceChoice.key)
-        XCTAssertEqual(AppearanceChoice.stored(), .dark)
-    }
-
     func test_previewGymAccess_isNotTheSharedStore() {
         let preview = GymAccessStore(previewEntries: [])
         XCTAssertTrue(preview.entries.isEmpty)

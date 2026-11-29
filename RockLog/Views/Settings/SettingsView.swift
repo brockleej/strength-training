@@ -33,9 +33,6 @@ struct SettingsView: View {
     @State private var showSuccess = false
     @State private var successMessage = ""
 
-    @AppStorage("progressionAggressiveness")
-    private var aggressiveness: String = ProgressionAggressiveness.moderate.rawValue
-
     @AppStorage(RestTimerPreferences.enabledKey)
     private var restTimerEnabled: Bool = RestTimerPreferences.defaultEnabled
 
@@ -45,12 +42,6 @@ struct SettingsView: View {
     @AppStorage(RestAlertPreferences.endAlertKey)
     private var restEndAlertRaw: String = RestAlertPreferences.endAlert.rawValue
 
-    @AppStorage(SetPrefillPreferences.modeKey)
-    private var setPrefillModeRaw: String = SetPrefillPreferences.defaultMode.rawValue
-    @AppStorage(StartingWeightPreferences.key)
-    private var startingWeightRaw: String = StartingWeightChoice.lastTime.rawValue
-    @AppStorage(RestAlertPreferences.tapAtTenKey)
-    private var tapAtTen: Bool = false
     @Query(sort: \Gym.sortOrder) private var gyms: [Gym]
     @State private var newGymName = ""
     @State private var gymPendingDelete: Gym?
@@ -283,9 +274,6 @@ struct SettingsView: View {
             }
             .settingsPage("Data & Backup")
         }
-        settingsLink("Appearance", systemImage: "circle.lefthalf.filled", id: AccessibilityID.settingsAppearance) {
-            AppearanceSettingsView()
-        }
         settingsLink("About", systemImage: "info.circle", id: AccessibilityID.settingsAbout) {
             List {
                 middleSettings
@@ -314,66 +302,6 @@ struct SettingsView: View {
     @ViewBuilder
     private var upperSettings: some View {
                 Section {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Next set defaults to")
-                            .font(.uplift.text(15, weight: .semibold))
-                            .foregroundStyle(Color.uplift.fg)
-                        UpliftSegmentedControl(
-                            segments: SetPrefillMode.allCases.map {
-                                UpliftSegment(id: $0.rawValue, label: $0.title)
-                            },
-                            selection: $setPrefillModeRaw
-                        )
-                        Text((SetPrefillMode(rawValue: setPrefillModeRaw) ?? SetPrefillPreferences.defaultMode).detail)
-                            .font(.uplift.text(12, weight: .medium))
-                            .foregroundStyle(Color.uplift.fgDim)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.vertical, 4)
-                } header: {
-                    sectionHeader("Next set default")
-                }
-                .listRowBackground(Color.uplift.surface1)
-
-                Section {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Starting weight")
-                            .font(.uplift.text(15, weight: .semibold))
-                            .foregroundStyle(Color.uplift.fg)
-                        UpliftSegmentedControl(
-                            segments: StartingWeightChoice.allCases.map {
-                                UpliftSegment(id: $0.rawValue, label: $0.title)
-                            },
-                            selection: $startingWeightRaw
-                        )
-                        Text("A prescribed plan weight still wins. This choice is for sets with no plan.")
-                            .font(.uplift.text(12, weight: .medium))
-                            .foregroundStyle(Color.uplift.fgDim)
-                    }
-                    .padding(.vertical, 4)
-                    .accessibilityIdentifier(AccessibilityID.settingsStartingWeight)
-                } header: {
-                    sectionHeader("Starting weight")
-                }
-                .listRowBackground(Color.uplift.surface1)
-
-                Section {
-                    UpliftSegmentedControl(
-                        segments: ProgressionAggressiveness.allCases.map { mode in
-                            UpliftSegment(id: mode.rawValue, label: mode.rawValue)
-                        },
-                        selection: $aggressiveness
-                    )
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                    .padding(.vertical, 4)
-                } header: {
-                    sectionHeader("Progression")
-                } footer: {
-                    sectionFooter("How quickly weight or reps go up after consistent sessions. Moderate ≈ after 2; Conservative ≈ after 3.")
-                }
-                .listRowBackground(Color.uplift.surface1)
-
-                Section {
                     Toggle(isOn: $restTimerEnabled) {
                         Label("Rest timer", systemImage: "timer")
                     }
@@ -390,13 +318,6 @@ struct SettingsView: View {
                     .pickerStyle(.menu)
                     .tint(Color.uplift.accent)
                     .accessibilityIdentifier(AccessibilityID.settingsEndAlert)
-
-                    Toggle(isOn: $tapAtTen) {
-                        Label("Tap at 10 seconds", systemImage: "hand.tap")
-                            .accessibilityIdentifier(AccessibilityID.settingsTapAtTen)
-                    }
-                    .tint(Color.uplift.accent)
-                    .accessibilityIdentifier(AccessibilityID.settingsTapAtTen)
 
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
@@ -1096,5 +1017,15 @@ struct SettingsView: View {
                 showError = true
             }
         }
+    }
+}
+
+extension View {
+    func settingsPage(_ title: String) -> some View {
+        self
+            .scrollContentBackground(.hidden)
+            .background(Color.uplift.bgElev)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
     }
 }

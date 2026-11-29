@@ -10,7 +10,9 @@ import XCTest
 
 final class OptimizationFlowsUITests: RockLogUITestCase {
 
-    func test_emptyLibrary_settingsShowUnitGymAndStartingWeight() {
+    /// Nov 29: Next set default, Starting weight, Progression, Tap at 10 s, and
+    /// Appearance were fixed to one value and left Settings. Rest timer stays.
+    func test_emptyLibrary_settingsShowUnitGymAndRestDefaults() {
         // Rest timer is on before Settings appears. Logging presets do not
         // pass this argument, so a logged set still does not count down.
         launch(preset: "empty", extra: ["-RockLogRestTimer", "on"])
@@ -23,10 +25,13 @@ final class OptimizationFlowsUITests: RockLogUITestCase {
         tapTab("Settings")
         scrollUntilHittable(element(UITestID.settingsWorkoutDefaults))
         element(UITestID.settingsWorkoutDefaults).tap()
-        scrollUntilExists(UITestID.settingsStartingWeight)
-        scrollUntilExists(UITestID.settingsTapAtTen)
         scrollUntilExists(UITestID.settingsEndAlert)
+        XCTAssertFalse(element("settings.startingWeight").exists, "Starting weight is fixed, not a setting")
+        XCTAssertFalse(element("settings.tapAtTen").exists, "Tap at 10 seconds is fixed off")
+        XCTAssertFalse(app.staticTexts["Next set defaults to"].exists, "Next set default is fixed")
+        XCTAssertFalse(app.staticTexts["PROGRESSION"].exists || app.staticTexts["Progression"].exists, "Progression is fixed")
         app.navigationBars.buttons["Settings"].tap()
+        XCTAssertFalse(element("settings.appearance").exists, "Theme is fixed dark")
         scrollUntilHittable(element(UITestID.settingsUnits))
         element(UITestID.settingsUnits).tap()
         let massUnit = element(UITestID.settingsMassUnit)
@@ -259,16 +264,17 @@ final class OptimizationFlowsUITests: RockLogUITestCase {
         assertBreakLooksLikeAnyLift()
     }
 
-    func test_roundBreak_lightAppearance_andLargeText() {
-        makeCircuitA(extra: ["-appearanceChoice", "light", "-RockLogDynamicType", "accessibility3"])
+    /// The light theme is gone (fixed dark, Nov 29); the largest text size stays covered.
+    func test_roundBreak_largestText() {
+        makeCircuitA(extra: ["-RockLogDynamicType", "accessibility3"])
         startAndFinishRoundOne()
         assertBreakLooksLikeAnyLift()
         XCTAssertTrue(waitForLogSet().isHittable)
         XCTAssertTrue(element(UITestID.focusCircuitEndEarly).isHittable)
     }
 
-    func test_roundBreak_darkAppearance_andLargeText() {
-        makeCircuitA(extra: ["-appearanceChoice", "dark", "-RockLogDynamicType", "accessibility1"])
+    func test_roundBreak_largeText() {
+        makeCircuitA(extra: ["-RockLogDynamicType", "accessibility1"])
         startAndFinishRoundOne()
         assertBreakLooksLikeAnyLift()
         XCTAssertTrue(waitForLogSet().isHittable)

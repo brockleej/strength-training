@@ -44,14 +44,6 @@ enum RestAlertPreferences {
         }
         set { AppDefaults.local.set(newValue.rawValue, forKey: endAlertKey) }
     }
-
-    /// Light tap when 10 seconds remain. Off until he turns it on.
-    static let tapAtTenKey = "restTapAtTenSeconds"
-
-    static var tapAtTen: Bool {
-        get { AppDefaults.local.bool(forKey: tapAtTenKey) }
-        set { AppDefaults.local.set(newValue, forKey: tapAtTenKey) }
-    }
 }
 
 /// Copies the old per-lift UserDefaults switch onto the exercise once.

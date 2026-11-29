@@ -29,7 +29,6 @@ enum UITestID {
     static let settingsWorkoutDefaults = "settings.workoutDefaults"
     static let settingsGyms = "settings.gyms"
     static let settingsDataBackup = "settings.dataBackup"
-    static let settingsAppearance = "settings.appearance"
     static let settingsAbout = "settings.about"
     static let settingsGymAccess = "settings.gymAccess"
     static let gymAccessAdd = "gymAccess.add"
@@ -110,8 +109,6 @@ enum UITestID {
 
     static let settingsUnits = "settings.units"
     static let settingsMassUnit = "settings.massUnit"
-    static let settingsStartingWeight = "settings.startingWeight"
-    static let settingsTapAtTen = "settings.tapAtTen"
     static let settingsEndAlert = "settings.endAlert"
     static let settingsUnitsFooter = "settings.units.footer"
     static let settingsGym = "settings.gym"

@@ -47,7 +47,7 @@ enum RestAlertRuntime {
         RestAlertPolicy.Tick(
             now: now,
             soundEnabled: RestTimerPreferences.isSoundEnabled,
-            tapAtTenEnabled: RestAlertPreferences.tapAtTen,
+            tapAtTenEnabled: FixedSettings.restTapAtTen,
             callConnected: RestCallMonitor.shared.hasConnectedCall,
             liveActivitiesAvailable: RestActivityController.areAvailable,
             notificationPermissionDenied: false,

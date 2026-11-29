@@ -1103,12 +1103,10 @@ final class WorkoutViewModel {
     }
 
     func suggestion(for exercise: Exercise, mode: TrainingMode) -> ProgressionSuggestion? {
-        let raw = AppDefaults.local.string(forKey: "progressionAggressiveness") ?? ""
-        let aggressiveness = ProgressionAggressiveness(rawValue: raw) ?? .moderate
-        return ProgressionService.suggestion(
+        ProgressionService.suggestion(
             for: exercise,
             mode: mode,
-            aggressiveness: aggressiveness,
+            aggressiveness: FixedSettings.progressionAggressiveness,
             excludingSessionID: activeSession?.id
         )
     }

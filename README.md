@@ -34,7 +34,7 @@ This fork (**RockLog**) is maintained by [Lee Brock](https://github.com/brocklee
 >
 > **How to use the app:** [User guide](docs/USER-GUIDE.md) — Today, workout overview, logging (assist, sides, warm-up, Done), History, Progress, Exercises.
 >
-> **Programs** (split, day plans, planned-workout import) opens from the Workout tab. **Settings** is Workout defaults, Units, Gyms, Data & Backup, Appearance, and About. A workout timer stays on screen on every tab while a session is open.
+> **Programs** (split, day plans, planned-workout import) opens from the Workout tab. **Settings** is Workout defaults, Units, Gyms, Data & Backup, and About. The app is always dark. A workout timer stays on screen on every tab while a session is open.
 
 ---
 

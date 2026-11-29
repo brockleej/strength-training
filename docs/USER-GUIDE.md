@@ -19,9 +19,7 @@ Five tabs sit at the bottom: **Workout**, **History**, **Progress**, **Exercises
 
 | In Settings | Why |
 |-------------|-----|
-| **Next set default** | How RockLog fills the next set after you log. See [Auto-fill](#auto-fill-settings--logging). |
 | **Rest timer** | Default countdown after a set. You can still turn rest off on a single lift (supersets). |
-| **Progression** | How quickly suggested weight/reps move up after consistent sessions. |
 | **Edit training split** | Your days (Push, Legs, …) and order. Drag to match the week you actually train. |
 | **Body profile → weight** | Required for **Assist** math (body weight minus machine help). Height + sex unlock body-fat / FFMI on Progress. Tap **Save**. |
 | **Gym pass** | Membership number for the barcode on Today. Syncs with iCloud. |
@@ -149,7 +147,7 @@ Bottom row:
 | Control | What it does |
 |---------|----------------|
 | **Warm** | Tags the next log as a warm-up. Warm-ups are excluded from PRs and progression. Shows **W** on the set. |
-| **Log set** | Saves the current weight × reps. Steppers then refill for the next set ([Auto-fill](#auto-fill-settings--logging)). Rest starts if that lift has the timer on. |
+| **Log set** | Saves the current weight × reps. Steppers then refill for the next set ([Auto-fill](#auto-fill)). Rest starts if that lift has the timer on. |
 | **Done** | Marks **this lift** finished (any set count, including zero to skip). Jumps to the next unfinished lift. **Next** in the header skips Done lifts too. **Resume** un-dones a lift so you can add sets. |
 
 When the last lift is **Done**, you get **Finish this workout?** / **Keep training**.
@@ -176,20 +174,13 @@ The rest card is **per lift**.
 
 ---
 
-## Auto-fill (Settings → Logging)
+## Auto-fill
 
-After each **Log set**, steppers seed the next set from:
+After each **Log set**, the steppers load the same set number from last session. Set 1 matches last time’s set 1 (often 135), set 2 matches set 2 (225), and so on, which suits ramps. This is fixed; there is no setting for it.
 
-| Next set defaults to | Best for |
-|----------------------|----------|
-| **Last session** (default) | Ramps. Set 1 matches last time’s set 1 (often 135), set 2 matches set 2 (225), and so on. |
-| **Last set** | Straight sets. After 225 × 5, the next log stays 225 × 5. |
-
-First set of a lift also uses last session, recent average, and the progression suggestion. Ice on the stepper means “this is the suggested bump.”
+With no plan, the first set of a lift starts from last time. A planned weight always wins. Ice on the stepper means “this is the suggested bump.” Suggestions step up after about 2 consistent sessions.
 
 On the latest source (`eb497bd`, **not on TestFlight yet**), a lift you have only done once suggests a weight rounded to the nearest 5 lb. The TestFlight build you have can still suggest the exact weight you logged (137 lb stays 137 until that build ships).
-
-Change this anytime; it applies to the next log, not past sets.
 
 ---
 
@@ -314,7 +305,6 @@ A planned-workout file (`.rocklogprogram` or a JSON whose format is `rocklog.pro
 | Each-side lunges | **Sides** on |
 | Warm-ups | **Warm** on, then **Log set** |
 | Change plate jumps | Tap **± 5 / 1 / 0.5** under weight |
-| Change how the next set fills | Settings → **Next set default** |
 | Membership barcode | Today → **Gym pass** |
 | Fix yesterday’s weights | History → session → **Edit** |
 | Show or hide coach send | Settings → **RockCoach** → **Use RockCoach** |

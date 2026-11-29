@@ -39,22 +39,6 @@ nonisolated enum FocusNavigation {
 nonisolated enum StartingWeightChoice: String, CaseIterable, Sendable {
     case lastTime
     case suggested
-
-    var title: String {
-        switch self {
-        case .lastTime: "Last time"
-        case .suggested: "Suggested"
-        }
-    }
-}
-
-nonisolated enum StartingWeightPreferences {
-    static let key = "startingWeightChoice"
-
-    static var choice: StartingWeightChoice {
-        get { StartingWeightChoice(rawValue: AppDefaults.local.string(forKey: key) ?? "") ?? .lastTime }
-        set { AppDefaults.local.set(newValue.rawValue, forKey: key) }
-    }
 }
 
 nonisolated struct WeightReps: Equatable, Sendable {

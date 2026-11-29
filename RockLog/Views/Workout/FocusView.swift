@@ -1065,7 +1065,7 @@ struct FocusView: View {
             fromPriorSets: lastCompletedRecord?.loggedSetsArray ?? [],
             nextSetNumber: nextSetNumber
         )
-        let mode = SetPrefillPreferences.mode
+        let mode = FixedSettings.setPrefillMode
         let preferAssist = plannedForNext?.isAssisted == true
             || historicalOnly?.isAssisted == true
             || sessionLast?.isAssisted == true
@@ -1102,7 +1102,7 @@ struct FocusView: View {
             suggestion: suggestionPair,
             sessionLast: sessionLast.map { WeightReps(weight: $0.weight, reps: $0.reps) },
             repeatLastSet: mode == .repeatLast,
-            starting: StartingWeightPreferences.choice,
+            starting: FixedSettings.startingWeight,
             stack: stack,
             lastAtHome: history.usedHome
         ))
