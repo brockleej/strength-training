@@ -1,10 +1,5 @@
-//
-//  RestAlertPolicy.swift
-//  RockLog
-//
 //  What the rest timer is allowed to do at 10 seconds and at zero.
 //  The screen, the audio session, and the Live Activity apply the effects.
-//
 
 import Foundation
 

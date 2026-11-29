@@ -1,8 +1,3 @@
-//
-//  CoachSessionDetailView.swift
-//  RockCoach
-//
-
 import SwiftUI
 
 struct CoachSessionDetailView: View {

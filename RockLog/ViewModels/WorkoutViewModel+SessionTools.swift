@@ -1,10 +1,5 @@
-//
-//  WorkoutViewModel+SessionTools.swift
-//  RockLog
-//
 //  Live-session behavior that does not belong in the lifecycle methods:
 //  same-weight carry, today's order, circuits, and stack learning.
-//
 
 import Foundation
 import SwiftData

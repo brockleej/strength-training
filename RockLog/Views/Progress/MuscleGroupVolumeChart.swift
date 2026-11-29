@@ -1,9 +1,4 @@
-//
-//  MuscleGroupVolumeChart.swift
-//  RockLog
-//
 //  Working-set counts by primary muscle — “what got attention,” not tonnage.
-//
 
 import SwiftUI
 import Charts

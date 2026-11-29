@@ -1,10 +1,5 @@
-//
-//  AccessibilityID.swift
-//  RockLog
-//
 //  Stable identifiers for VoiceOver and XCUITest. UI tests mirror these
 //  strings in RockLogUITests/Support/UITestID.swift — keep the two in sync.
-//
 
 import Foundation
 

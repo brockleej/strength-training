@@ -1,12 +1,7 @@
-//
-//  CircuitPlan.swift
-//  RockLog
-//
 //  Today's order as blocks: a lift on its own, or a circuit (A/B/C) that moves
 //  as one block. Pure value logic for the Reorder sheet and the in-workout
 //  round flow. Circuits keep using ExerciseRecord.groupID / groupPosition, so
 //  there is no schema change.
-//
 
 import Foundation
 

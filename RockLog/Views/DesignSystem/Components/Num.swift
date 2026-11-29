@@ -1,11 +1,6 @@
-//
-//  Num.swift
-//  RockLog
-//
 //  Hero-numeral wrapper: SF Pro Display + tabular digits + tight tracking.
 //  Use for stat values, stepper values, score headlines, the PR number.
 //  Small inline data numerals should use Font.uplift.mono directly instead.
-//
 
 import SwiftUI
 

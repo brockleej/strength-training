@@ -1,11 +1,6 @@
-//
-//  RestTimerSoundService.swift
-//  RockLog
-//
 //  The end chirp plays while the app is on screen. There is no silent
 //  keep-alive loop: that pattern is an App Review risk. When the app is
 //  not on screen, the end-time local notification is the alert.
-//
 
 import AVFoundation
 import AudioToolbox

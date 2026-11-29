@@ -1,9 +1,4 @@
-//
-//  BodyMetricsView.swift
-//  RockLog
-//
 //  Home body measurements, trends, and muscularity index (Navy BF% → FFMI).
-//
 
 import SwiftUI
 import SwiftData

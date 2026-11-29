@@ -1,10 +1,5 @@
-//
-//  SessionFlow.swift
-//  RockLog
-//
 //  Focus navigation, starting weight, circuits, session order, warm-up, and
 //  the per-lift rest seed. Screens call these; they do not own the rules.
-//
 
 import Foundation
 

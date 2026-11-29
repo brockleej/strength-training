@@ -1,9 +1,4 @@
-//
-//  AddExerciseSheet.swift
-//  RockLog
-//
 //  Single sheet to add a lift: Library (existing) or New (create).
-//
 
 import SwiftUI
 import SwiftData

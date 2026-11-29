@@ -1,8 +1,3 @@
-//
-//  FilterChip.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Capsule filter chip (History day-type filters).

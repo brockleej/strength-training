@@ -1,10 +1,5 @@
-//
-//  MachineStackProfile.swift
-//  RockLog
-//
 //  One stack for a (gym, lift) pair. Empty means the normal stepper.
 //  Learning writes here. A step he typed is not replaced by learning.
-//
 
 import Foundation
 import SwiftData

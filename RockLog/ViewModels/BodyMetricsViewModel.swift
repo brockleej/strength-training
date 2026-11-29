@@ -1,8 +1,3 @@
-//
-//  BodyMetricsViewModel.swift
-//  RockLog
-//
-
 import Foundation
 import SwiftData
 

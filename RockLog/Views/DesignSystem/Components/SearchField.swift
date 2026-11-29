@@ -1,8 +1,3 @@
-//
-//  SearchField.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Surface1 rounded search input (Exercise Library).

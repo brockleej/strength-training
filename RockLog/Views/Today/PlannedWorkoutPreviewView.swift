@@ -1,10 +1,5 @@
-//
-//  PlannedWorkoutPreviewView.swift
-//  RockLog
-//
 //  Read-only look at a queued planned session. Start is at the bottom;
 //  Today still has its own Start button for the next unused workout.
-//
 
 import SwiftUI
 import SwiftData

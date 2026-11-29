@@ -1,10 +1,3 @@
-//
-//  TrainingMode.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-05-03.
-//
-
 import Foundation
 
 enum TrainingMode: String, Codable, CaseIterable, Identifiable {

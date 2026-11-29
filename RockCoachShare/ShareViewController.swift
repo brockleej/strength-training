@@ -1,8 +1,3 @@
-//
-//  ShareViewController.swift
-//  RockCoachShare
-//
-
 import UIKit
 import UniformTypeIdentifiers
 

@@ -1,8 +1,3 @@
-//
-//  ImportNameSheet.swift
-//  RockCoach
-//
-
 import SwiftUI
 
 struct ImportNameSheet: View {

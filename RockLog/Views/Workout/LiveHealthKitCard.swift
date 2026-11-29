@@ -1,8 +1,3 @@
-//
-//  LiveHealthKitCard.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// HealthKitCard fed by the live workout service. Renders only while a

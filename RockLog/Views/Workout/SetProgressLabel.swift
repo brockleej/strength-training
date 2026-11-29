@@ -1,10 +1,5 @@
-//
-//  SetProgressLabel.swift
-//  RockLog
-//
 //  "Set 2 of 4 · 2 more below" above the steppers, so it is clear more set
 //  rows are further down the list (Lee, t290u).
-//
 
 import Foundation
 

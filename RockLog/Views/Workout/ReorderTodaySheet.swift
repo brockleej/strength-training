@@ -1,12 +1,7 @@
-//
-//  ReorderTodaySheet.swift
-//  RockLog
-//
 //  "Reorder Today" (mockups reorder-redesign / circuits-multi). Standard edit-mode
 //  grab handles are live right away, no long-press. A circuit (A/B/C) is one row
 //  that drags as a block; "…" edits or ungroups it. Primary: Save for today.
 //  Secondary: Save for all upcoming <Day> days.
-//
 
 import SwiftUI
 

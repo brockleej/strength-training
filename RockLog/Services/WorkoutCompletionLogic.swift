@@ -1,9 +1,4 @@
-//
-//  WorkoutCompletionLogic.swift
-//  RockLog
-//
 //  When to offer “Finish this workout?” after the last lift is marked done.
-//
 
 import Foundation
 

@@ -1,11 +1,6 @@
-//
-//  ProgressionService+SwiftData.swift
-//  RockLog
-//
 //  iOS-only adapter that exposes the pure ProgressionService API on top of
 //  SwiftData @Model types. Lives outside Shared/Algorithm/ so the macOS
 //  ProgressionLab target doesn't try to compile SwiftData-coupled code.
-//
 
 import Foundation
 import SwiftData

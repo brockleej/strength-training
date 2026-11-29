@@ -1,10 +1,5 @@
-//
-//  UnitsSettingsView.swift
-//  RockLog
-//
 //  Settings → Units. Pounds are the default. Kilograms change entry,
 //  steppers, plates, and labels. Stored sets keep the number that was entered.
-//
 
 import SwiftUI
 

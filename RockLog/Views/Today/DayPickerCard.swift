@@ -1,8 +1,3 @@
-//
-//  DayPickerCard.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Selectable day-type card for the Today picker.

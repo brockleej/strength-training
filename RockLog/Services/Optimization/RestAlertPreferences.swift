@@ -1,9 +1,4 @@
-//
-//  RestAlertPreferences.swift
-//  RockLog
-//
 //  Phone-local rest choices. They are not SwiftData and they are not in the backup.
-//
 
 import Foundation
 

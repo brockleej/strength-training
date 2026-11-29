@@ -1,8 +1,3 @@
-//
-//  UpliftSegmentedControl.swift
-//  RockLog
-//
-
 import SwiftUI
 
 struct UpliftSegment: Identifiable, Equatable {

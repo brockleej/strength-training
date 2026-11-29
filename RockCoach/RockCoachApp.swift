@@ -1,8 +1,3 @@
-//
-//  RockCoachApp.swift
-//  RockCoach
-//
-
 import SwiftUI
 import SwiftData
 

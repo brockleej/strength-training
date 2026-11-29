@@ -1,12 +1,7 @@
-//
-//  StrengthScore.swift
-//  RockLog
-//
 //  Progress headline. One slot per primary muscle so BB bench and DB bench
 //  do not stack — only the stronger estimated 1RM counts.
 //  Each-side sets (the Side tag) count both limbs so a 50 lb DB curl can
 //  sit next to a 100 lb barbell curl.
-//
 
 import Foundation
 

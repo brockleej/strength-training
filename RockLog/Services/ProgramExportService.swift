@@ -1,11 +1,6 @@
-//
-//  ProgramExportService.swift
-//  RockLog
-//
 //  Write a stored training block back out as rocklog.program v1, so a plan
 //  (and each lift's machine step) can go back to whoever authors the next one.
 //  Planned targets only. Logged sets are never written here.
-//
 
 import Foundation
 import SwiftData

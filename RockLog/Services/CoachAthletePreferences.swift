@@ -1,8 +1,5 @@
-//
-//  CoachAthletePreferences.swift
 //  Display name + stable athlete id for RockCoach files.
 //  UserDefaults only — iCloud KVS synchronize() can stall the UI thread.
-//
 
 import Foundation
 

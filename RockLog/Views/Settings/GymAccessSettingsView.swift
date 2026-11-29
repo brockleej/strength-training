@@ -1,10 +1,5 @@
-//
-//  GymAccessSettingsView.swift
-//  RockLog
-//
 //  Settings → Gym Access. The Today button stays the one control that opens
 //  whichever place this list resolves.
-//
 
 import SwiftUI
 import MapKit

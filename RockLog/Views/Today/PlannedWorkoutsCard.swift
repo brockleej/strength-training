@@ -1,9 +1,4 @@
-//
-//  PlannedWorkoutsCard.swift
-//  RockLog
-//
 //  Unused imported sessions as a queue. First row is next up — never “you missed Monday.”
-//
 
 import SwiftUI
 import SwiftData

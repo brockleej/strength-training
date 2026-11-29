@@ -1,9 +1,4 @@
-//
-//  SetPrefillPreferences.swift
-//  RockLog
-//
 //  How steppers seed the *next* set after logging (and the first set of a lift).
-//
 
 import Foundation
 

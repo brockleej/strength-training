@@ -1,8 +1,3 @@
-//
-//  PrevSessionsStrip.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Horizontal strip of an exercise's prior sessions. Right-most = most recent

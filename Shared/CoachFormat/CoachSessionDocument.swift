@@ -1,7 +1,4 @@
-//
-//  CoachSessionDocument.swift
 //  Shared by RockLog (export) and RockCoach (import).
-//
 
 import Foundation
 

@@ -1,8 +1,3 @@
-//
-//  FocusSetsCard.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Logged-sets table for the Focus screen. Two columns (last / this) unless

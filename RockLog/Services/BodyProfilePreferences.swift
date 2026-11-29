@@ -1,10 +1,5 @@
-//
-//  BodyProfilePreferences.swift
-//  RockLog
-//
 //  Height, sex, and body weight for Navy body-fat / FFMI / assisted lifts.
 //  Local UserDefaults + iCloud KVS so values survive reinstall (same Apple ID).
-//
 
 import Foundation
 import Observation

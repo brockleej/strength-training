@@ -1,9 +1,4 @@
-//
-//  WhenInUseLocation.swift
-//  RockLog
-//
 //  One fix when Gym pass is tapped or a workout starts. No background updates.
-//
 
 import CoreLocation
 import Foundation

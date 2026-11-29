@@ -1,10 +1,5 @@
-//
-//  MassMath.swift
-//  RockLog
-//
 //  Pounds stay the stored unit. Kilograms are a display and plate-math view.
 //  Half-pound and quarter-kilogram ties round half away from zero (`rounded()`).
-//
 
 import Foundation
 

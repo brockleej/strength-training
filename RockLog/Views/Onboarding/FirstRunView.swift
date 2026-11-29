@@ -1,9 +1,4 @@
-//
-//  FirstRunView.swift
-//  RockLog
-//
 //  First-launch (and Settings replay) walkthrough.
-//
 
 import SwiftUI
 import SwiftData

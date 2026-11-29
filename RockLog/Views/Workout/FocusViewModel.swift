@@ -1,11 +1,6 @@
-//
-//  FocusViewModel.swift
-//  RockLog
-//
 //  Per-exercise-visit state for the Focus screen: stepper values, target
 //  dress, weight step size, and optional edit of a logged set.
 //  Rest timer lives on WorkoutViewModel so supersets keep the countdown.
-//
 
 import SwiftUI
 

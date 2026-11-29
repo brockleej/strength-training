@@ -1,8 +1,5 @@
-//
-//  CompareGridTable.swift
 //  Shared spreadsheet for RockCoach and RockLog Progress.
 //  Lift names stay put; session columns scroll sideways.
-//
 
 import SwiftUI
 

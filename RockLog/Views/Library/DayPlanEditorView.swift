@@ -1,11 +1,6 @@
-//
-//  DayPlanEditorView.swift
-//  RockLog
-//
 //  Edit a day's exercise roster without starting a workout.
 //  Global list patterns: long-press the number to reorder, long-press the
 //  row to remove, Add exercise row.
-//
 
 import SwiftUI
 import SwiftData

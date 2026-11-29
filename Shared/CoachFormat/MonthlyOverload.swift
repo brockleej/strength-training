@@ -1,16 +1,10 @@
-//
-//  MonthlyOverload.swift
 //  Shared by RockLog Progress and RockCoach client review.
-//
 //  Calendar-month progressive-overload recap. Derived view only.
-//
 //  Best working set: heaviest non-warmup set; if weights tie, higher reps
 //  wins; if those tie, the first occurrence is kept.
-//
 //  Modes are combined (unlike last-session compare / in-workout progression,
 //  which stay per-mode). A monthly review answers “did this lift get heavier
 //  or get more reps?” — endurance sets lose to a heavier strength top set.
-//
 
 import Foundation
 

@@ -1,11 +1,6 @@
-//
-//  TodayViewModel.swift
-//  RockLog
-//
 //  Slim state holder for the Today screen: day selection + A/B week + async
 //  last-session-duration strings. Session lifecycle stays in WorkoutViewModel;
 //  session data flows through @Query in TodayView.
-//
 
 import SwiftUI
 

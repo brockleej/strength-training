@@ -1,9 +1,4 @@
-//
-//  MonthlyOverloadCard.swift
-//  RockLog
-//
 //  Progress-tab month-over-month best-set recap. Shared table + uplift tokens.
-//
 
 import SwiftUI
 import SwiftData

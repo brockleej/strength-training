@@ -1,8 +1,3 @@
-//
-//  ClientDetailView.swift
-//  RockCoach
-//
-
 import SwiftUI
 import SwiftData
 

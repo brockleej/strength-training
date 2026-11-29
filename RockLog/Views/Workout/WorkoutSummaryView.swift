@@ -1,11 +1,6 @@
-//
-//  WorkoutSummaryView.swift
-//  RockLog
-//
 //  Post-finish summary (after the effort-rating sheet resolves).
 //  Done → back to Today. View Details → SessionDetailView pushed in the
 //  Workout tab's stack.
-//
 
 import SwiftUI
 import SwiftData

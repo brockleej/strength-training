@@ -1,9 +1,4 @@
-//
-//  ActiveWorkoutBar.swift
-//  RockLog
-//
 //  Timer and rest countdown that stay visible on every tab.
-//
 
 import SwiftUI
 

@@ -1,8 +1,3 @@
-//
-//  DayChip.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Day-type icon chip: washed rounded square + ink-colored SF symbol.

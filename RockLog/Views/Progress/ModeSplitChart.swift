@@ -1,8 +1,3 @@
-//
-//  ModeSplitChart.swift
-//  RockLog
-//
-
 import SwiftUI
 import Charts
 

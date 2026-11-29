@@ -1,10 +1,5 @@
-//
-//  Tokens.swift
-//  RockLog
-//
 //  RockLog "Refined Native" color palette (design tokens still use Color.uplift.*).
 //  Source of truth: uplift-redesign/project/v2/tokens2.jsx
-//
 
 import SwiftUI
 

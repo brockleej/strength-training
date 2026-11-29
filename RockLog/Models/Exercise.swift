@@ -1,10 +1,3 @@
-//
-//  Exercise.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-02-21.
-//
-
 import Foundation
 import SwiftData
 

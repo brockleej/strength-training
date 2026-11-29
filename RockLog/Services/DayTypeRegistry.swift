@@ -1,10 +1,5 @@
-//
-//  DayTypeRegistry.swift
-//  RockLog
-//
 //  In-memory catalog of the user's active split. Reloaded from SplitDay
 //  rows on launch and whenever Settings edits the split.
-//
 
 import Foundation
 import SwiftData

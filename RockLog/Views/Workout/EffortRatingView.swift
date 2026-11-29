@@ -1,10 +1,3 @@
-//
-//  EffortRatingView.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-04-11.
-//
-
 import SwiftUI
 
 struct EffortRatingView: View {

@@ -1,11 +1,6 @@
-//
-//  RockLogTestHost.swift
-//  RockLog
-//
 //  The unit-test host is the app process. It must not open SwiftData or
 //  CloudKit. UI tests are a different process: they launch with
 //  `-RockLogUITesting` and get the in-memory store in `UITestLaunch`.
-//
 
 import Foundation
 

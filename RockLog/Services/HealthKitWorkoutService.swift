@@ -1,10 +1,3 @@
-//
-//  HealthKitWorkoutService.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-02-26.
-//
-
 import Foundation
 internal import HealthKit
 #if canImport(UIKit)

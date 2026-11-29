@@ -1,8 +1,3 @@
-//
-//  HistoryListView.swift
-//  RockLog
-//
-
 import SwiftUI
 import SwiftData
 

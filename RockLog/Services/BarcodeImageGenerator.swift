@@ -1,11 +1,6 @@
-//
-//  BarcodeImageGenerator.swift
-//  RockLog
-//
 //  Core Image for Code 128, QR, PDF417, and Aztec.
 //  Code 39 and EAN-13 are drawn from BarcodeModules. A nil image means
 //  the pass still shows the number as text.
-//
 
 import UIKit
 import CoreImage

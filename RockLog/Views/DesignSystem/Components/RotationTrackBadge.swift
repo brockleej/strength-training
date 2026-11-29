@@ -1,9 +1,4 @@
-//
-//  RotationTrackBadge.swift
-//  RockLog
-//
 //  Small A/B pill next to a session’s day and date. Every / All has no pill.
-//
 
 import SwiftUI
 

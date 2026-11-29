@@ -1,9 +1,4 @@
-//
-//  RockLogSchema.swift
-//  RockLog
-//
 //  Versioned schema for the iCloud-backed SwiftData store.
-//
 
 import Foundation
 import SwiftData

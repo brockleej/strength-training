@@ -1,10 +1,5 @@
-//
-//  ExerciseListView.swift
-//  RockLog
-//
 //  In-workout overview: glass header, live HK card, day title + progress,
 //  mode toggle, exercise rows (+ Add exercise final row), Finish pill bar.
-//
 
 import SwiftUI
 import SwiftData

@@ -1,8 +1,3 @@
-//
-//  CloudKitSyncService.swift
-//  RockLog
-//
-
 import CloudKit
 import CoreData
 import Foundation

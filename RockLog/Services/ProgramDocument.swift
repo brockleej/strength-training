@@ -1,10 +1,5 @@
-//
-//  ProgramDocument.swift
-//  RockLog
-//
 //  rocklog.program v1 — an ordered training block with target sets.
 //  File order is the queue. Import is a merge. Not a backup / RockCoach file.
-//
 
 import Foundation
 

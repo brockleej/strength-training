@@ -1,10 +1,5 @@
-//
-//  CloudKitErrorFormatting.swift
-//  RockLog
-//
 //  CKError 2 is PartialFailure. Nested codes decide if Settings should
 //  scream (auth/quota) or stay green (export conflict, iCloud will retry).
-//
 
 import CloudKit
 import Foundation

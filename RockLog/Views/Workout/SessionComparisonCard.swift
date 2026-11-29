@@ -1,9 +1,4 @@
-//
-//  SessionComparisonCard.swift
-//  RockLog
-//
 //  “vs last [day · A/B]” volume/set deltas + PR milestones.
-//
 
 import SwiftUI
 

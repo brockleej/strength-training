@@ -1,12 +1,7 @@
-//
-//  TrainingSplitSettingsView.swift
-//  RockLog
-//
 //  Configure the user's training split: presets (bro, PPL, …) plus
 //  add / rename / reorder / delete custom day types.
 //  Reorder uses the long-press drag. Move up / Move down appear only
 //  while the Reorder control is on, outside the swipe area.
-//
 
 import SwiftUI
 import SwiftData

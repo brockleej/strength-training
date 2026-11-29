@@ -1,9 +1,4 @@
-//
-//  ProgramsHubView.swift
-//  RockLog
-//
 //  Program import, the training split, and day plans. Opened from the Workout tab.
-//
 
 import SwiftUI
 import SwiftData

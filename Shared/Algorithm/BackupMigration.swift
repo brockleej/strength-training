@@ -1,11 +1,7 @@
-//
-//  BackupMigration.swift
 //  Shared by RockLog and its tests.
-//
 //  Backup payload version 2 is the file this build writes. Version 1 still
 //  opens. Version 0 and anything newer than 2 are refused. The step from 1
 //  to 2 does not invent rows and does not drop keys.
-//
 
 import Foundation
 

@@ -1,8 +1,3 @@
-//
-//  ProgressionService.swift
-//  RockLog
-//
-
 import Foundation
 
 struct ProgressionService {

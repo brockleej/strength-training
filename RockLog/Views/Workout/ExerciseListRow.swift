@@ -1,8 +1,3 @@
-//
-//  ExerciseListRow.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// One exercise in the in-workout overview list.

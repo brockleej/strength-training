@@ -1,10 +1,5 @@
-//
-//  ExerciseNoteCard.swift
-//  RockLog
-//
 //  Compact note on the Focus lift screen: difficulty, next time, modifications.
 //  Stored on Exercise so it shows up next session.
-//
 
 import SwiftUI
 

@@ -1,10 +1,5 @@
-//
-//  TodayView.swift
-//  RockLog
-//
 //  Workout-tab root when no session is active. Day picker + start/resume,
 //  suspended-session UX, Yesterday row, This Week card.
-//
 
 import SwiftUI
 import SwiftData

@@ -1,9 +1,4 @@
-//
-//  ModelSave.swift
-//  RockLog
-//
 //  One save path. Failures log the action name only — never a lift, a name, or a note.
-//
 
 import Foundation
 import SwiftData

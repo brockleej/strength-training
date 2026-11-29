@@ -1,9 +1,4 @@
-//
-//  GymPassView.swift
-//  RockLog
-//
 //  Full-screen bright pass for scanner entry. Keep phone brightness up.
-//
 
 import SwiftUI
 import UIKit

@@ -1,9 +1,4 @@
-//
-//  ExercisePRBadge.swift
-//  RockLog
-//
 //  Compact “trained before” + personal-best set for library / day-plan / pickers.
-//
 
 import SwiftUI
 

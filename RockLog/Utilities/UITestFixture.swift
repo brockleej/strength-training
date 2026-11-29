@@ -1,11 +1,6 @@
-//
-//  UITestFixture.swift
-//  RockLog
-//
 //  Synthetic stores for the four UI-test presets. Every lift name starts
 //  with "UI " so it cannot be mistaken for a logged workout. No CSV and
 //  no backup JSON is read here.
-//
 
 import Foundation
 import SwiftData

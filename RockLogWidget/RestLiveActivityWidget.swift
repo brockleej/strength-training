@@ -1,10 +1,5 @@
-//
-//  RestLiveActivityWidget.swift
-//  RockLogWidget
-//
 //  Lock-screen countdown. It shows the end time, so it does not tick a banner
 //  once a second. The app updates it only when that end time changes.
-//
 
 import ActivityKit
 import SwiftUI

@@ -1,10 +1,5 @@
-//
-//  BarcodeModules.swift
-//  RockLog
-//
 //  Code 39 and EAN-13 are not Core Image generators. These module strings
 //  are the bars the custom renderer draws. 1 is black, 0 is white.
-//
 
 import Foundation
 

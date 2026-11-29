@@ -1,8 +1,3 @@
-//
-//  PillBottomBar.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Floating bottom action bar: blurred dark pill, hairline border, drop shadow.

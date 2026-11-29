@@ -1,11 +1,6 @@
-//
-//  PRCelebrationView.swift
-//  RockLog
-//
 //  Full-screen takeover when a logged set breaks the exercise's all-time
 //  estimated-1RM record. Fireworks variant (design's `celebration: fireworks`
 //  default), Share button dropped per spec.
-//
 
 import SwiftUI
 

@@ -1,9 +1,4 @@
-//
-//  SplitSchedulePreferences.swift
-//  RockLog
-//
 //  Rolling vs weekly split schedule + carryover for incomplete weeks.
-//
 
 import Foundation
 

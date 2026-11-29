@@ -1,10 +1,5 @@
-//
-//  Gym.swift
-//  RockLog
-//
 //  Where the lifter is training. Home exists even when he has never picked
 //  another gym. Stack profiles are keyed by (gym, lift), not by the lift alone.
-//
 
 import Foundation
 import SwiftData

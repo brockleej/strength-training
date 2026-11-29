@@ -1,8 +1,3 @@
-//
-//  UpliftStepper.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// +/- stepper for weight and reps inputs.

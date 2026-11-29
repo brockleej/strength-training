@@ -1,11 +1,6 @@
-//
-//  ProgramImportService.swift
-//  RockLog
-//
 //  Merge a rocklog.program file into the live store. Never deletes history
 //  or the library. Split stays unless the user taps Use these days.
 //  Exercise match: UUID, then name.
-//
 
 import Foundation
 import SwiftData

@@ -1,8 +1,3 @@
-//
-//  SectionHeader.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Uppercase eyebrow section header with an optional trailing view.

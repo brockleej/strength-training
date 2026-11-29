@@ -1,14 +1,8 @@
-//
-//  UITestLaunch.swift
-//  RockLog
-//
 //  Debug-only launch arguments for XCUITest. Release builds ignore every
 //  flag here (`isEnabled` is constant false), so TestFlight never opens an
 //  in-memory store or reads an injected file.
-//
 //  Presets are synthetic (names prefixed "UI "). They are not a user log,
 //  a CSV, or a backup taken from a phone.
-//
 
 import Foundation
 import SwiftData

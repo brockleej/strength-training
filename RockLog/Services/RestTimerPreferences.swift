@@ -1,9 +1,4 @@
-//
-//  RestTimerPreferences.swift
-//  RockLog
-//
 //  UserDefaults-backed rest timer defaults (Focus screen).
-//
 
 import Foundation
 

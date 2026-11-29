@@ -1,8 +1,3 @@
-//
-//  Stat.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Eyebrow label + hero value + optional unit. 20pt value — stats cards.

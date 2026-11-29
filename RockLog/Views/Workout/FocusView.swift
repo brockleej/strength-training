@@ -1,10 +1,5 @@
-//
-//  FocusView.swift
-//  RockLog
-//
 //  Per-exercise logging screen: glass header, live HK card, title, history
 //  strip, sets card, sticky steppers + Log set pill bar.
-//
 
 import SwiftUI
 import SwiftData

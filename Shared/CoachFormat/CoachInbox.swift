@@ -1,8 +1,5 @@
-//
-//  CoachInbox.swift
 //  Shared by RockCoach and the share extension.
 //  Incoming files are copied immediately — Messages URLs expire.
-//
 
 import Foundation
 

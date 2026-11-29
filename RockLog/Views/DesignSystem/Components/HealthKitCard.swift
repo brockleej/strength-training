@@ -1,8 +1,3 @@
-//
-//  HealthKitCard.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Apple Health live-metrics tile bar: source badge + BPM / kcal / elapsed tiles.

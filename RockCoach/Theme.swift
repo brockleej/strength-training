@@ -1,7 +1,4 @@
-//
-//  Theme.swift
 //  RockCoach — dark companion palette (ice accent, related to RockLog).
-//
 
 import SwiftUI
 

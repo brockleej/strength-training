@@ -1,10 +1,5 @@
-//
-//  ViewBodyDiag.swift
-//  RockLog
-//
 //  Counts view bodies while -RockLogDiag is set. The count is an accessibility
 //  label so a UI test can see that a screen stopped redrawing.
-//
 
 import SwiftUI
 

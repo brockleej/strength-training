@@ -1,10 +1,5 @@
-//
-//  StackMath.swift
-//  RockLog
-//
 //  Machine pins, Epley rep adjustment, and the step learned from corrections.
 //  A missing profile means the normal 5 lb / 2.5 kg snap — callers do that.
-//
 
 import Foundation
 

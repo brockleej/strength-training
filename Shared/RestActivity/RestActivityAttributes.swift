@@ -1,7 +1,4 @@
-//
-//  RestActivityAttributes.swift
 //  Compiled into the app and the widget extension. Same source, both targets.
-//
 
 import Foundation
 

@@ -1,9 +1,4 @@
-//
-//  EditExerciseView.swift
-//  RockLog
-//
 //  Rename, multi-day membership, A/B week, muscle group, delete from library.
-//
 
 import SwiftUI
 import SwiftData

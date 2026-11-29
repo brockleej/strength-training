@@ -1,9 +1,4 @@
-//
-//  AppearanceSettingsView.swift
-//  RockLog
-//
 //  Settings → Appearance. Dark stays the default.
-//
 
 import SwiftUI
 

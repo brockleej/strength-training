@@ -1,8 +1,3 @@
-//
-//  CircleButton.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Circular icon button used in glass headers and large-title bars.

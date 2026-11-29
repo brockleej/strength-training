@@ -1,11 +1,6 @@
-//
-//  GymAccess.swift
-//  RockLog
-//
 //  Check-in places for the single Today button. One saved place is used as-is.
 //  Several places use the nearest within 150 m when a one-shot location exists,
 //  and the default place otherwise. Nothing here requests location.
-//
 
 import Foundation
 

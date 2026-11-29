@@ -1,9 +1,4 @@
-//
-//  IncomingRockLogFile.swift
-//  RockLog
-//
 //  Peek a JSON file from Files / a share sheet: planned workouts vs backup.
-//
 
 import Foundation
 

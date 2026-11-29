@@ -1,8 +1,3 @@
-//
-//  PRsThisMonthCard.swift
-//  RockLog
-//
-
 import SwiftUI
 
 struct PRsThisMonthCard: View {

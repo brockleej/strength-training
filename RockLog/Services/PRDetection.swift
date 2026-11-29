@@ -1,11 +1,6 @@
-//
-//  PRDetection.swift
-//  RockLog
-//
 //  Pure celebration rule for all-time e1RM PRs (spec §6.2):
 //  fire iff there IS prior history, the new set strictly beats the all-time
 //  best e1RM, and this exercise hasn't already celebrated this session.
-//
 
 import Foundation
 

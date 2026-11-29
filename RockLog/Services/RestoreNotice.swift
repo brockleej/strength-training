@@ -1,11 +1,6 @@
-//
-//  RestoreNotice.swift
-//  RockLog
-//
 //  Restore replaces the whole tab UI, which destroys Settings before its
 //  success alert can appear. The root keeps this message and shows it after
 //  the new tabs are up.
-//
 
 import Foundation
 import Observation

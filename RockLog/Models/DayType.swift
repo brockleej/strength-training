@@ -1,11 +1,6 @@
-//
-//  DayType.swift
-//  RockLog
-//
 //  Freeform day-type identity. The *name* is what Exercise / WorkoutSession
 //  store; color, icon, and subtitle come from DayTypeRegistry (backed by the
 //  user's SplitDay configuration).
-//
 
 import Foundation
 import SwiftUI

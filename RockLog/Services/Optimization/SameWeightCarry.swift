@@ -1,11 +1,6 @@
-//
-//  SameWeightCarry.swift
-//  RockLog
-//
 //  Editing one working set's weight updates only later unlogged working sets
 //  that were planned at that same weight. Ramps keep their plan. Warm-ups
 //  stay put. One undo restores the unlogged rows this edit changed.
-//
 
 import Foundation
 

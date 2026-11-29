@@ -1,8 +1,3 @@
-//
-//  ProgressDataTypes.swift
-//  RockLog
-//
-
 import Foundation
 import SwiftUI
 

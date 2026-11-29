@@ -1,8 +1,3 @@
-//
-//  CoachImportService.swift
-//  RockCoach
-//
-
 import Foundation
 import SwiftData
 

@@ -1,11 +1,7 @@
-//
-//  InterchangeCodec.swift
 //  Shared by RockLog and RockCoach.
-//
 //  One JSON envelope for backups, coach files, and program / split files.
 //  Older files migrate forward. The envelope migrates backward to those
 //  shapes. Unknown keys are kept on the object and written back out.
-//
 
 import Foundation
 

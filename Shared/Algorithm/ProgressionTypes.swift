@@ -1,8 +1,3 @@
-//
-//  ProgressionTypes.swift
-//  RockLog
-//
-
 import Foundation
 
 // How aggressively to suggest weight increases.

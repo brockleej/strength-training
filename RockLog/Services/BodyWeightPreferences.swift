@@ -1,10 +1,5 @@
-//
-//  BodyWeightPreferences.swift
-//  RockLog
-//
 //  Body weight for assisted lifts (pull-ups, dips, etc.).
 //  Used to compute effective load = bodyWeight − assistance.
-//
 
 import Foundation
 

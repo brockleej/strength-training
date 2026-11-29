@@ -1,10 +1,5 @@
-//
-//  ProgramAuthoringGuide.swift
-//  RockLog
-//
 //  Plain instructions an AI (or a person) can follow to write a
 //  rocklog.program or rocklog.split file. Same JSON; format is the switch.
-//
 
 import Foundation
 

@@ -1,8 +1,5 @@
-//
-//  CoachShareLedger.swift
 //  Session IDs already sent to RockCoach. “Unsent workouts” is everything
 //  completed that is not in this set.
-//
 
 import Foundation
 

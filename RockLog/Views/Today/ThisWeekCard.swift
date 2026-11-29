@@ -1,8 +1,3 @@
-//
-//  ThisWeekCard.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Current-week stats: big session count, volume · sets line, Mon–Sun grid.

@@ -1,11 +1,6 @@
-//
-//  GymAccessStore.swift
-//  RockLog
-//
 //  Saved check-in places. Local defaults plus iCloud key-value, same as the
 //  old single membership barcode. Location is not stored here as a track;
 //  a caller passes one coordinate when it has one.
-//
 
 import Foundation
 import CoreLocation

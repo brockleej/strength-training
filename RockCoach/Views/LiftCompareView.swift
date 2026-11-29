@@ -1,7 +1,4 @@
-//
-//  LiftCompareView.swift
 //  RockCoach — same split day, several sessions side by side.
-//
 
 import SwiftUI
 

@@ -1,10 +1,5 @@
-//
-//  PlannedBlockQueue.swift
-//  RockLog
-//
 //  An imported block is an ordered queue of unused sessions — not a calendar
 //  that burns days you miss. File order is queue order.
-//
 
 import Foundation
 

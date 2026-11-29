@@ -1,13 +1,8 @@
-//
-//  AppDefaults.swift
-//  RockLog
-//
 //  The one place the app gets its key-value stores. Production uses
 //  UserDefaults.standard and iCloud KVS. A `-RockLogUITesting` launch (Debug
 //  only) gets a UserDefaults suite unique to that launch plus an in-memory
 //  stand-in for iCloud KVS, so UI tests never read leftovers, never clear the
 //  tester's real keys, and never write iCloud.
-//
 
 import Foundation
 import UIKit

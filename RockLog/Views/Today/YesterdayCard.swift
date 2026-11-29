@@ -1,8 +1,3 @@
-//
-//  YesterdayCard.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Row for the most recent completed session. Used as a NavigationLink label —

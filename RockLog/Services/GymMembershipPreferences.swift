@@ -1,11 +1,6 @@
-//
-//  GymMembershipPreferences.swift
-//  RockLog
-//
 //  Gym check-in code for the barcode pass.
 //  Local UserDefaults + NSUbiquitousKeyValueStore so the pass survives
 //  reinstall and follows the user’s iCloud account across devices.
-//
 
 import Foundation
 import Observation

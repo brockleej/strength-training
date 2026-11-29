@@ -1,11 +1,6 @@
-//
-//  FocusFlowView.swift
-//  RockLog
-//
 //  Owns the in-session exercise sequence so Focus can jump to the next lift
 //  without popping back to the list. Next skips lifts the user marked done
 //  and wraps to the first unfinished lift from the end of the list.
-//
 
 import SwiftUI
 

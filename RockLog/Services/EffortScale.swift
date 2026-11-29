@@ -1,11 +1,6 @@
-//
-//  EffortScale.swift
-//  RockLog
-//
 //  Shared 1–10 effort bands: Easy (1–3) / Moderate (4–6) / Hard (7–8) /
 //  All Out (9–10), with the green→red color progression. Used by the
 //  rating sheet, the Workout Summary chip, and History's session detail.
-//
 
 import SwiftUI
 

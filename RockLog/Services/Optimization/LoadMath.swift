@@ -1,10 +1,5 @@
-//
-//  LoadMath.swift
-//  RockLog
-//
 //  Bar, assist, and added load. Body weight is the latest weigh-in on or
 //  before the set, then the Settings number. We do not invent past weigh-ins.
-//
 
 import Foundation
 

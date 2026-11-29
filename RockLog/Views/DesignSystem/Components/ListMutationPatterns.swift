@@ -1,10 +1,5 @@
-//
-//  ListMutationPatterns.swift
-//  RockLog
-//
 //  Global copy + helpers for list remove / reorder / add.
 //  See AGENTS.md “List mutation patterns”.
-//
 
 import Foundation
 import SwiftUI

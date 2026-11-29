@@ -1,9 +1,4 @@
-//
-//  StepperLogic.swift
-//  RockLog
-//
 //  Pure stepper math, separated from UpliftStepper so it's unit-testable.
-//
 
 import Foundation
 

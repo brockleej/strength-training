@@ -1,7 +1,4 @@
-//
-//  CoachProgression.swift
 //  Shared by RockCoach (and tests). Compares raw working sets — no tonnage.
-//
 
 import Foundation
 

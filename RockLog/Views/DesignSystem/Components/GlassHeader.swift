@@ -1,8 +1,3 @@
-//
-//  GlassHeader.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Frosted top header for in-workout screens: content row over a blur +

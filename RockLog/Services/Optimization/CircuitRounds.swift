@@ -1,10 +1,5 @@
-//
-//  CircuitRounds.swift
-//  RockLog
-//
 //  In-workout circuit rounds (mockup circuit-flow). Log set inside a round goes
 //  straight to the next lift with no rest; rest runs once after each round.
-//
 
 import Foundation
 

@@ -1,7 +1,4 @@
-//
-//  CoachExportService.swift
 //  Builds a rocklog.coach.session file from a finished workout.
-//
 
 import Foundation
 import SwiftData

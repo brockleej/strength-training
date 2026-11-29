@@ -1,8 +1,5 @@
-//
-//  ShareSheetPresenter.swift
 //  Presents UIActivityViewController from the topmost view controller.
 //  Embedding ActivityView in a SwiftUI sheet nests a modal that renders blank.
-//
 
 import UIKit
 

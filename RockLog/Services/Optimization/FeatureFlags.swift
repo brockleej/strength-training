@@ -1,10 +1,5 @@
-//
-//  FeatureFlags.swift
-//  RockLog
-//
 //  Switches for work that is not ready to ship. Each one stays off until
 //  that piece is finished. Turning one on is a source change, not a setting.
-//
 
 import Foundation
 

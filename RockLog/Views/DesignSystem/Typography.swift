@@ -1,12 +1,7 @@
-//
-//  Typography.swift
-//  RockLog
-//
 //  Font roles for the Refined Native design system.
 //  Display = SF Pro Display (headlines + hero numerals; the system picks
 //  Display automatically at large sizes). Mono = SF Mono (data numerals,
 //  live-ticking values). Text = SF Pro Text (body).
-//
 
 import SwiftUI
 

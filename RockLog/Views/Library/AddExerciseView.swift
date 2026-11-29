@@ -1,8 +1,3 @@
-//
-//  AddExerciseView.swift
-//  RockLog
-//
-
 import SwiftUI
 import SwiftData
 

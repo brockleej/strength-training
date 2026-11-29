@@ -1,8 +1,3 @@
-//
-//  RosterView.swift
-//  RockCoach
-//
-
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers

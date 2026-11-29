@@ -1,10 +1,5 @@
-//
-//  RestAlertRuntime.swift
-//  RockLog
-//
 //  Applies a rest-alert decision: haptic, ducked chirp, one Live Activity,
 //  one backup notification. A failed Live Activity does not become a banner.
-//
 
 import Foundation
 import UIKit

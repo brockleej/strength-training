@@ -1,8 +1,3 @@
-//
-//  HapticService.swift
-//  RockLog
-//
-
 import UIKit
 import CoreHaptics
 
