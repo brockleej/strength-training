@@ -29,6 +29,12 @@ struct UpliftStepper: View {
     var flagIsOn: Bool = false
     var onFlagTap: (() -> Void)? = nil
     var flagAccessibilityHint: String? = nil
+    var flagIdentifier: String? = nil
+    /// Optional menu behind the ± step hint (Focus: step size and machine steps).
+    var stepMenu: (() -> AnyView)? = nil
+    var stepMenuLabel: String? = nil
+    var stepMenuAccessibilityLabel: String? = nil
+    var stepMenuIdentifier: String? = nil
     var icon: String? = nil            // corner glyph, e.g. "scalemass.fill"
     var iconTint: Color = .uplift.fgMuted
 
@@ -104,6 +110,7 @@ struct UpliftStepper: View {
         .accessibilityLabel(isOn ? "\(title) on" : "\(title) off")
         .accessibilityHint(flagAccessibilityHint ?? "")
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
+        .accessibilityIdentifier(flagIdentifier ?? "")
     }
 
     private var labelRow: some View {
@@ -141,7 +148,37 @@ struct UpliftStepper: View {
 
     @ViewBuilder
     private var hintLine: some View {
-        if let targetDelta {
+        if let stepMenu {
+            // Target delta (if any) and the step menu share one line, so the
+            // menu is always reachable.
+            HStack(spacing: 6) {
+                if let targetDelta {
+                    Text(targetDelta)
+                        .font(.uplift.mono(11, weight: .semibold))
+                        .foregroundStyle(Color.uplift.up)
+                        .lineLimit(1)
+                }
+                Menu {
+                    stepMenu()
+                } label: {
+                    HStack(spacing: 2) {
+                        Text(stepMenuLabel ?? "± \(StepperLogic.format(step))")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8, weight: .bold))
+                    }
+                    .font(.uplift.text(10, weight: .semibold))
+                    .tracking(0.3)
+                    .foregroundStyle(Color.uplift.accent)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel(stepMenuAccessibilityLabel ?? "Weight step \(StepperLogic.format(step)) \(stepUnitWord)")
+                .accessibilityIdentifier(stepMenuIdentifier ?? "")
+            }
+        } else if let targetDelta {
             Text(targetDelta)
                 .font(.uplift.mono(11, weight: .semibold))
                 .foregroundStyle(Color.uplift.up)

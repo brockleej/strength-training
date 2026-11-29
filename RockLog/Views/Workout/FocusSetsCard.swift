@@ -24,6 +24,8 @@ struct FocusSetsCard: View {
     /// Load a previous set into steppers (weight, reps, warmup, eachSide, assisted).
     var onSelectPrevious: ((PreviousSet) -> Void)? = nil
     var onSelectPlanned: ((PreviousSet) -> Void)? = nil
+    /// "Swipe a set to delete". Focus hides it after the first few workouts.
+    var showsSwipeHint: Bool = true
 
     private var rowCount: Int {
         let n = max(sets.count, previousSets.count, plannedSets.count)
@@ -43,12 +45,13 @@ struct FocusSetsCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 12)
             } else {
-                if !sets.isEmpty {
+                if !sets.isEmpty && showsSwipeHint {
                     Text(ListMutationCopy.setsSwipe)
                         .font(.uplift.text(11, weight: .medium))
                         .foregroundStyle(Color.uplift.fgDim)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.bottom, 6)
+                        .accessibilityIdentifier(AccessibilityID.focusSwipeHint)
                 }
 
                 List {
