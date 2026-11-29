@@ -223,37 +223,3 @@ struct UpliftStepper: View {
         holdTask = nil
     }
 }
-
-#Preview("UpliftStepper") {
-    @Previewable @State var weight: Double = 235
-    @Previewable @State var reps: Double = 5
-
-    VStack(spacing: 20) {
-        // Neutral pair (interactive), with corner icons
-        HStack(spacing: 10) {
-            UpliftStepper(label: "Weight", unit: "lb", value: $weight, step: 5, range: 0...1000,
-                          icon: "scalemass.fill", iconTint: .uplift.weightTint)
-            UpliftStepper(label: "Reps", value: $reps, step: 1, range: 1...100,
-                          icon: "repeat", iconTint: .uplift.fgMuted)
-        }
-        // Weight-bump target dress (icons on, like FocusView)
-        HStack(spacing: 10) {
-            UpliftStepper(label: "Weight", unit: "lb", value: .constant(230), step: 5,
-                          range: 0...1000, targetDelta: "+5 lb",
-                          icon: "scalemass.fill", iconTint: .uplift.weightTint)
-            UpliftStepper(label: "Reps", value: .constant(5), step: 1, range: 1...100,
-                          icon: "repeat", iconTint: .uplift.fgMuted)
-        }
-        // Rep-bump target dress + a 3-digit value (scale-to-fit)
-        HStack(spacing: 10) {
-            UpliftStepper(label: "Weight", unit: "lb", value: .constant(142.5), step: 2.5, range: 0...1000,
-                          icon: "scalemass.fill", iconTint: .uplift.weightTint)
-            UpliftStepper(label: "Reps", value: .constant(11), step: 1, range: 1...100,
-                          targetDelta: "+1",
-                          icon: "repeat", iconTint: .uplift.fgMuted)
-        }
-    }
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

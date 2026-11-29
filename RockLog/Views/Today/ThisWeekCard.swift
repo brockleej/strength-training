@@ -92,23 +92,3 @@ struct ThisWeekCard: View {
         return trained.isEmpty ? "No sessions yet this week" : trained.joined(separator: ", ")
     }
 }
-
-#Preview("ThisWeekCard") {
-    ThisWeekCard(
-        sessionCount: 3,
-        volumeText: "38,460",
-        setCount: 56,
-        cells: [
-            .init(letter: "M", trained: .arms, isToday: false),
-            .init(letter: "T", trained: nil, isToday: false),
-            .init(letter: "W", trained: .legs, isToday: true),
-            .init(letter: "T", trained: nil, isToday: false),
-            .init(letter: "F", trained: .arms, isToday: false),
-            .init(letter: "S", trained: .arms, isToday: false),
-            .init(letter: "S", trained: nil, isToday: false),
-        ]
-    )
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

@@ -22,13 +22,3 @@ struct RotationTrackBadge: View {
         }
     }
 }
-
-#Preview {
-    HStack(spacing: 8) {
-        RotationTrackBadge(track: .a)
-        RotationTrackBadge(track: .b)
-        RotationTrackBadge(track: .every)
-    }
-    .padding()
-    .background(Color.uplift.bgElev)
-}

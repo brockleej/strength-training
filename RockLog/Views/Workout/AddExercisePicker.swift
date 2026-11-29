@@ -432,13 +432,3 @@ private struct StandaloneSheetChrome: ViewModifier {
         }
     }
 }
-
-#Preview("AddExercisePicker") {
-    AddExercisePicker(
-        currentDayType: .push,
-        excludedIDs: [],
-        onPick: { _, _ in }
-    )
-    .modelContainer(previewContainer)
-    .preferredColorScheme(.dark)
-}

@@ -783,15 +783,3 @@ private struct FocusLaunch: Hashable, Identifiable {
     let startIndex: Int
     var id: UUID { exerciseID }
 }
-
-#Preview {
-    ExerciseListView(workoutVM: {
-        let vm = WorkoutViewModel(
-            modelContext: previewContainer.mainContext,
-            healthKitService: HealthKitWorkoutService()
-        )
-        return vm
-    }())
-    .modelContainer(previewContainer)
-    .preferredColorScheme(.dark)
-}

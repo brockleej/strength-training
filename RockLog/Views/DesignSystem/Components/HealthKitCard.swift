@@ -110,13 +110,3 @@ private struct ActivityRingsGlyph: View {
             .padding(inset / 2)
     }
 }
-
-#Preview("HealthKitCard") {
-    VStack(spacing: 16) {
-        HealthKitCard(bpm: 142, kcal: 234, elapsed: "18:42")
-        HealthKitCard(bpm: nil, kcal: 12, elapsed: "0:48")   // HR not yet sampled
-    }
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

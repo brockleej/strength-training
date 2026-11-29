@@ -601,8 +601,3 @@ private struct FirstRunRow: Identifiable {
     let title: String
     let detail: String
 }
-
-#Preview {
-    FirstRunView(onFinished: {})
-        .preferredColorScheme(.dark)
-}

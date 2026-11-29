@@ -281,8 +281,3 @@ struct DayPlanEditorView: View {
         SeedData.persistUserPlan(context: modelContext)
     }
 }
-
-#Preview {
-    DayPlanEditorView(dayType: .push)
-        .modelContainer(previewContainer)
-}

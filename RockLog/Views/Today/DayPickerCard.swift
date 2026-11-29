@@ -133,14 +133,3 @@ struct DayPickerCard: View {
         return parts.joined(separator: ", ")
     }
 }
-
-#Preview("DayPickerCard") {
-    VStack(spacing: 8) {
-        DayPickerCard(dayType: .arms, lastDuration: "47 min", isSelected: false, inProgressCount: nil) {}
-        DayPickerCard(dayType: .legs, lastDuration: "52 min", isSelected: true, inProgressCount: nil) {}
-        DayPickerCard(dayType: .fullBody, lastDuration: nil, isSelected: false, inProgressCount: 3) {}
-    }
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

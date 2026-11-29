@@ -524,8 +524,3 @@ struct RockLogLaunchPlaceholder: View {
         }
     }
 }
-
-#Preview {
-    ContentView()
-        .modelContainer(previewContainer)
-}

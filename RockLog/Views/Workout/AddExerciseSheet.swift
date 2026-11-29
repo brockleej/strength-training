@@ -89,14 +89,3 @@ struct AddExerciseSheet: View {
         .onAppear { tab = initialTab }
     }
 }
-
-#Preview("AddExerciseSheet") {
-    AddExerciseSheet(
-        currentDayType: .push,
-        excludedIDs: [],
-        onPick: { _, _ in },
-        onCreated: { _ in }
-    )
-    .modelContainer(previewContainer)
-    .preferredColorScheme(.dark)
-}

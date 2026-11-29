@@ -142,7 +142,3 @@ struct GymPassView: View {
             ?? scenes.first?.screen
     }
 }
-
-#Preview("GymPass") {
-    GymPassView()
-}

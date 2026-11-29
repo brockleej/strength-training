@@ -207,20 +207,3 @@ private struct FireworkRays: View {
         }
     }
 }
-
-#Preview("PRCelebrationView") {
-    PRCelebrationView(
-        context: PRCelebrationContext(
-            exerciseName: "Back Squat",
-            weight: 235,
-            reps: 5,
-            e1RM: 274.2,
-            previousWeight: 225,
-            previousReps: 5,
-            previousDateLabel: "3 wk ago",
-            weightDelta: 10
-        ),
-        onDismiss: {}
-    )
-    .preferredColorScheme(.dark)
-}

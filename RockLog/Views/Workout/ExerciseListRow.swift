@@ -311,32 +311,3 @@ private struct OpenIdentifier: ViewModifier {
         }
     }
 }
-
-#Preview("ExerciseListRow") {
-    VStack(spacing: 8) {
-        ExerciseListRow(
-            name: "Back Squat",
-            state: .completed,
-            lastSessionSummary: "135×5 · 225×4 · 305×5",
-            targetWeight: 310,
-            targetReps: 5,
-            secondaryMode: .recipe
-        )
-        ExerciseListRow(
-            name: "Walking Lunge",
-            state: .active,
-            lastSessionSummary: "40×12 · 40×12",
-            targetWeight: 45,
-            targetReps: 12,
-            secondaryMode: .target
-        )
-        ExerciseListRow(
-            name: "Nordic Curl",
-            state: .pending(number: 5),
-            secondaryMode: .recipe
-        )
-    }
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

@@ -143,22 +143,3 @@ struct LastSessionReferenceCard: View {
         return parts.joined(separator: ", ")
     }
 }
-
-#Preview {
-    LastSessionReferenceCard(
-        dateLabel: "3 days ago",
-        sets: [
-            .init(id: 1, weight: 135, reps: 5, isWarmup: true),
-            .init(id: 2, weight: 225, reps: 4, isWarmup: true),
-            .init(id: 3, weight: 285, reps: 3, isWarmup: true),
-            .init(id: 4, weight: 295, reps: 1, isWarmup: true),
-            .init(id: 5, weight: 305, reps: 5, isWarmup: false),
-            .init(id: 6, weight: 50, reps: 8, isWarmup: false, isAssisted: true),
-            .init(id: 7, weight: 30, reps: 12, isWarmup: false, isEachSide: true),
-        ],
-        onSelectSet: { _, _, _, _, _ in }
-    )
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

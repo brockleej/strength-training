@@ -36,14 +36,3 @@ struct ExercisePRBadge: View {
         }
     }
 }
-
-#Preview {
-    HStack(spacing: 24) {
-        ExercisePRBadge(hasHistory: true, personalBestSummary: "305×5")
-        ExercisePRBadge(hasHistory: true, personalBestSummary: nil)
-        ExercisePRBadge(hasHistory: false)
-    }
-    .padding()
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

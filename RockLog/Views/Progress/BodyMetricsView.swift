@@ -635,11 +635,3 @@ private func formatMetric(_ value: Double, kind: BodyMetricKind) -> String {
     }
     return String(format: "%.1f", value)
 }
-
-#Preview("Body metrics") {
-    NavigationStack {
-        BodyMetricsView(viewModel: BodyMetricsViewModel(modelContext: previewContainer.mainContext))
-    }
-    .modelContainer(previewContainer)
-    .preferredColorScheme(.dark)
-}

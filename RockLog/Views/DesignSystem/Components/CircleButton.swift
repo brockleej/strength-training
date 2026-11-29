@@ -29,15 +29,3 @@ struct CircleButton: View {
         .accessibilityLabel(accessibilityLabel)
     }
 }
-
-#Preview("CircleButton") {
-    HStack(spacing: 16) {
-        CircleButton(icon: "chevron.left", accessibilityLabel: "Back") {}
-        CircleButton(icon: "chevron.down", accessibilityLabel: "Minimize") {}
-        CircleButton(icon: "ellipsis", accessibilityLabel: "More") {}
-        CircleButton(icon: "plus", size: 44, accessibilityLabel: "Add") {}
-    }
-    .padding(24)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

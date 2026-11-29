@@ -71,13 +71,3 @@ struct YesterdayCard: View {
         return label
     }
 }
-
-#Preview("YesterdayCard") {
-    VStack(spacing: 8) {
-        YesterdayCard(dayType: .arms, volumeText: "12,840", setCount: 19, prCount: 2)
-        YesterdayCard(dayType: .legs, volumeText: "15,420", setCount: 21, prCount: 0)
-    }
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

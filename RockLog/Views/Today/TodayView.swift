@@ -786,11 +786,3 @@ struct TodayView: View {
         }
     }
 }
-
-#Preview {
-    TodayView(workoutVM: WorkoutViewModel(
-        modelContext: previewContainer.mainContext,
-        healthKitService: HealthKitWorkoutService()
-    ))
-    .modelContainer(previewContainer)
-}

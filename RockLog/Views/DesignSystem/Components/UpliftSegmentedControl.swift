@@ -62,35 +62,3 @@ struct UpliftSegmentedControl: View {
         }
     }
 }
-
-#Preview("UpliftSegmentedControl") {
-    @Previewable @State var mode = "strength"
-    @Previewable @State var range = "3mo"
-    @Previewable @State var day = "arms"
-
-    VStack(spacing: 20) {
-        UpliftSegmentedControl(
-            segments: [
-                UpliftSegment(id: "strength", label: "Strength", icon: "bolt.fill"),
-                UpliftSegment(id: "endurance", label: "Endurance", icon: "flame.fill"),
-            ],
-            selection: $mode
-        )
-        UpliftSegmentedControl(
-            segments: ["Week", "Month", "3 mo", "Year", "All"].map {
-                UpliftSegment(id: $0.lowercased().replacingOccurrences(of: " ", with: ""), label: $0)
-            },
-            selection: $range
-        )
-        UpliftSegmentedControl(
-            segments: [
-                UpliftSegment(id: "arms", label: "Arms", ink: .uplift.armsInk),
-                UpliftSegment(id: "legs", label: "Legs", ink: .uplift.legsInk),
-            ],
-            selection: $day
-        )
-    }
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

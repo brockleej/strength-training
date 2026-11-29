@@ -93,17 +93,3 @@ struct PlannedWorkoutsCard: View {
         return "\(row.title)\(next), \(row.liftCount) lifts"
     }
 }
-
-#Preview("PlannedWorkoutsCard") {
-    PlannedWorkoutsCard(
-        blockName: "Demo 8-Week Strength Block",
-        rows: [
-            .init(id: UUID(), dayType: .lower, liftCount: 6, isNext: true, track: .a),
-            .init(id: UUID(), dayType: .lower, liftCount: 6, isNext: false, track: .b),
-        ]
-    )
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-    .modelContainer(previewContainer)
-}

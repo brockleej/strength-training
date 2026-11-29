@@ -248,19 +248,3 @@ struct WorkoutSummaryView: View {
         SessionMath.e1RMPRCount(for: session, allSessions: completedSessions)
     }
 }
-
-#Preview {
-    WorkoutSummaryView(
-        session: {
-            let descriptor = FetchDescriptor<WorkoutSession>()
-            return (try? previewContainer.mainContext.fetch(descriptor))?.first
-                ?? WorkoutSession(dayType: .arms)
-        }(),
-        workoutVM: WorkoutViewModel(
-            modelContext: previewContainer.mainContext,
-            healthKitService: HealthKitWorkoutService()
-        )
-    )
-    .modelContainer(previewContainer)
-    .preferredColorScheme(.dark)
-}

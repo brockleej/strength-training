@@ -23,14 +23,3 @@ struct LiveHealthKitCard: View {
         }
     }
 }
-
-#Preview("LiveHealthKitCard (static values)") {
-    // Live service has no data in previews — showing the underlying card states.
-    VStack(spacing: 12) {
-        HealthKitCard(bpm: 142, kcal: 234, elapsed: "18:42")
-        HealthKitCard(bpm: nil, kcal: 0, elapsed: "0:12")
-    }
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

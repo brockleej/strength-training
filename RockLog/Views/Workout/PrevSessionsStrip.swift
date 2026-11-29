@@ -82,21 +82,3 @@ struct PrevSessionsStrip: View {
             .padding(.horizontal, 20)
     }
 }
-
-#Preview("PrevSessionsStrip") {
-    VStack(spacing: 16) {
-        PrevSessionsStrip(entries: [
-            .init(id: UUID(), dateLabel: "9 wk ago", runs: [.init(weight: 210, reps: [5, 5, 5])]),
-            .init(id: UUID(), dateLabel: "7 wk ago", runs: [.init(weight: 215, reps: [5, 5])]),
-            .init(id: UUID(), dateLabel: "5 wk ago", runs: [.init(weight: 220, reps: [5, 5]), .init(weight: 225, reps: [3])]),
-            .init(id: UUID(), dateLabel: "3 wk ago", runs: [.init(weight: 225, reps: [5, 5, 5])]),
-            .init(id: UUID(), dateLabel: "Yesterday", runs: [
-                .init(weight: 225, reps: [5, 5]), .init(weight: 230, reps: [3]), .init(weight: 235, reps: [1]),
-            ]),
-        ])
-        PrevSessionsStrip(entries: [])
-    }
-    .padding(.vertical, 16)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

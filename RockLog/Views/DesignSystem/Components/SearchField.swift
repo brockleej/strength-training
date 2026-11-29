@@ -44,16 +44,3 @@ struct SearchField: View {
         }
     }
 }
-
-#Preview("SearchField") {
-    @Previewable @State var empty = ""
-    @Previewable @State var filled = "Squat"
-
-    VStack(spacing: 16) {
-        SearchField(placeholder: "Search exercises", text: $empty)
-        SearchField(placeholder: "Search exercises", text: $filled)
-    }
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
-}

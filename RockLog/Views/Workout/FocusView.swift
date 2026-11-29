@@ -1393,23 +1393,3 @@ struct FocusView: View {
         }
     }
 }
-
-#Preview {
-    NavigationStack {
-        FocusView(
-            workoutVM: WorkoutViewModel(
-                modelContext: previewContainer.mainContext,
-                healthKitService: HealthKitWorkoutService()
-            ),
-            exercise: {
-                let descriptor = FetchDescriptor<Exercise>(sortBy: [SortDescriptor(\.sortOrder)])
-                return (try? previewContainer.mainContext.fetch(descriptor))?.first
-                    ?? Exercise.make(name: "Back Squat", dayType: .legs, muscleGroup: "Quads", sortOrder: 0)
-            }(),
-            liftIndex: 1,
-            totalLifts: 6
-        )
-    }
-    .modelContainer(previewContainer)
-    .preferredColorScheme(.dark)
-}
