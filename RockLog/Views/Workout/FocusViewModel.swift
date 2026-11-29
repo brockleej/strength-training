@@ -11,8 +11,6 @@ import SwiftUI
 
 @Observable
 final class FocusViewModel {
-    /// Weight step sizes for the active unit. 5 / 1 / 0.5 lb, or 2.5 / 1 / 0.5 kg.
-    static var weightSteps: [Double] { MassUnitPreferences.unit.stepperSteps }
 
     var weight: Double
     var reps: Double                       // UpliftStepper drives Doubles; log as Int
@@ -192,13 +190,6 @@ final class FocusViewModel {
         cancelEdit(restore: prefill)
     }
 
-    /// After logging a new set: clear target dress; keep weight/reps/flags for supersets.
-    func setLogged() {
-        weightDelta = nil
-        repsDelta = nil
-        // The tag belongs to the set just logged. It does not travel forward.
-        isWarmup = false
-    }
 }
 
 /// Log versus Update on the focus footer. Editing hides the log identifier.

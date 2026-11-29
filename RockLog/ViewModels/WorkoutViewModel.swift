@@ -214,11 +214,6 @@ final class WorkoutViewModel {
         beginRest(seconds: Double(restSeconds(for: exercise)), exercise: exercise)
     }
 
-    /// Toggle auto-start for this lift. Does not change how long the countdown is.
-    func toggleRestTimer(for exercise: Exercise) {
-        setRestTimerEnabled(!isRestTimerEnabled(for: exercise), for: exercise)
-    }
-
     /// The switch is its own control. The countdown, −15, +15, and Skip do not call this.
     func setRestTimerEnabled(_ enabled: Bool, for exercise: Exercise) {
         _ = RestPreferenceMigration.copyIfNeeded(exercise)
@@ -448,11 +443,6 @@ final class WorkoutViewModel {
         }
     }
 
-    /// First unused session in the imported block (file order).
-    func nextUnusedPlannedSession() -> WorkoutSession? {
-        PlannedBlockQueue.nextUnused(in: allIncompleteSessions())
-    }
-
     /// Earliest unused planned row of this day type (file order). Avoids a duplicate live session.
     func earliestUnusedPlannedSession(dayType: DayType) -> WorkoutSession? {
         PlannedBlockQueue.unusedSessions(in: allIncompleteSessions()).first { $0.day == dayType }
@@ -466,22 +456,11 @@ final class WorkoutViewModel {
         ModelSave.logged(modelContext, action: "WorkoutViewModel")
     }
 
-    /// Drop every leftover planned day. Finished workouts stay.
-    func deleteAllUnusedPlannedSessions() {
-        ProgramImportService.removeUnusedPlannedSessions(context: modelContext)
-    }
-
     private func pruneEmptyTrainingBlocks() {
         let blocks = (try? modelContext.fetch(FetchDescriptor<TrainingBlock>())) ?? []
         for block in blocks where block.sessionsArray.isEmpty {
             modelContext.delete(block)
         }
-    }
-
-    /// Unused planned sessions, queue order (includes past calendar dates).
-    func unusedPlannedSessions(limit: Int = 8) -> [WorkoutSession] {
-        let unused = PlannedBlockQueue.unusedSessions(in: allIncompleteSessions())
-        return Array(unused.prefix(limit))
     }
 
     func startSession(dayType: DayType, rotationTrack: RotationTrack? = nil, now: Date = .now) {
@@ -1157,11 +1136,6 @@ final class WorkoutViewModel {
         )
     }
 
-    /// True when this exercise already has at least one set in the active session.
-    func hasLoggedSets(for exercise: Exercise) -> Bool {
-        currentRecord(for: exercise)?.loggedSetsArray.isEmpty == false
-    }
-
     /// Explicit “done with this lift” for the active mode — not inferred from set count.
     func isExerciseDone(for exercise: Exercise) -> Bool {
         currentRecord(for: exercise)?.isCompleted == true
@@ -1179,14 +1153,6 @@ final class WorkoutViewModel {
         guard let record = currentRecord(for: exercise) else { return }
         record.isCompleted = false
         ModelSave.logged(modelContext, action: "WorkoutViewModel")
-    }
-
-    func toggleExerciseDone(_ exercise: Exercise) {
-        if isExerciseDone(for: exercise) {
-            markExerciseNotDone(exercise)
-        } else {
-            markExerciseDone(exercise)
-        }
     }
 
     /// Get the current session's record for an exercise in the active mode.

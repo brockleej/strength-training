@@ -30,9 +30,6 @@ enum UITestLaunch {
     /// Empty-library settings checks the rest-timer rows. Logging presets omit this
     /// and stay off so a logged set does not start a countdown.
     static let restTimerArgument = "-RockLogRestTimer"
-    /// `lb` or `kg`. Every UI launch passes one. The app stores it in memory
-    /// and does not write iCloud from a test.
-    static let massUnitArgument = "-RockLogMassUnit"
     /// Shows the set-row hit log. UI tests only. Release builds never read this.
     static let diagControlArgument = "-RockLogDiag"
     static let injectEnvironmentKey = "ROCKLOG_INJECT_FILE_B64"

@@ -55,13 +55,6 @@ struct ChartDataPoint: Identifiable {
     let value: Double
 }
 
-struct ModeChartDataPoint: Identifiable {
-    let id = UUID()
-    let date: Date
-    let value: Double
-    let mode: TrainingMode
-}
-
 struct AnnotatedChartDataPoint: Identifiable {
     let id = UUID()
     let date: Date
@@ -77,9 +70,6 @@ struct MuscleGroupSetCount: Identifiable {
     let muscleGroup: String
     let setCount: Int
 }
-
-/// Legacy name used by older previews/tests — prefer `MuscleGroupSetCount`.
-typealias MuscleGroupVolume = MuscleGroupSetCount
 
 struct ModeSplitData: Identifiable {
     let id = UUID()
@@ -116,12 +106,4 @@ enum TrendDirection {
         }
     }
 
-    var color: Color {
-        switch self {
-        case .up:   .green
-        case .down: .red
-        case .flat: .secondary
-        case .insufficientData: .secondary
-        }
-    }
 }

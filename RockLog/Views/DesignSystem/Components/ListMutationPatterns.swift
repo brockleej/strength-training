@@ -45,45 +45,6 @@ enum ListMutationCopy {
 
 // MARK: - Reorder (long-press drag, no Edit mode)
 
-/// Shared drop delegate for UUID-ordered lists. Persist via `onReorder`.
-struct UUIDListDropDelegate: DropDelegate {
-    let targetID: UUID
-    @Binding var orderedIDs: [UUID]
-    @Binding var draggingID: UUID?
-    let onReorder: () -> Void
-
-    func validateDrop(info: DropInfo) -> Bool {
-        draggingID != nil
-    }
-
-    func dropEntered(info: DropInfo) {
-        guard let draggingID,
-              draggingID != targetID,
-              let from = orderedIDs.firstIndex(of: draggingID),
-              let to = orderedIDs.firstIndex(of: targetID),
-              from != to
-        else { return }
-
-        withAnimation(.easeInOut(duration: 0.15)) {
-            orderedIDs.move(
-                fromOffsets: IndexSet(integer: from),
-                toOffset: to > from ? to + 1 : to
-            )
-        }
-        onReorder()
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        draggingID = nil
-        onReorder()
-        return true
-    }
-}
-
 extension View {
     /// Long-press, then drag vertically to reorder.
     func longPressReorder(
@@ -100,40 +61,6 @@ extension View {
         ))
     }
 
-    /// Whole-row long-press drag source for reorderable UUID lists.
-    func reorderDragSource(
-        id: UUID,
-        displayName: String,
-        draggingID: Binding<UUID?>
-    ) -> some View {
-        self.onDrag {
-            draggingID.wrappedValue = id
-            return NSItemProvider(object: id.uuidString as NSString)
-        } preview: {
-            Text(displayName)
-                .font(.uplift.text(14, weight: .semibold))
-                .foregroundStyle(Color.uplift.fg)
-                .padding(12)
-                .background(Color.uplift.surface2, in: RoundedRectangle(cornerRadius: 12))
-        }
-    }
-
-    func reorderDropTarget(
-        id: UUID,
-        orderedIDs: Binding<[UUID]>,
-        draggingID: Binding<UUID?>,
-        onReorder: @escaping () -> Void
-    ) -> some View {
-        self.onDrop(
-            of: [.plainText],
-            delegate: UUIDListDropDelegate(
-                targetID: id,
-                orderedIDs: orderedIDs,
-                draggingID: draggingID,
-                onReorder: onReorder
-            )
-        )
-    }
 }
 
 /// Whether the parent scroll view is locked, and how a measured row height

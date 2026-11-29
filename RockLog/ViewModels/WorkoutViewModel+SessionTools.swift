@@ -245,18 +245,6 @@ extension WorkoutViewModel {
         CircuitStore.detach(exerciseID: exercise.id, in: modelContext)
     }
 
-    func createCircuit(exerciseIDs: [UUID]) {
-        guard CircuitAdvance.canCreate(count: exerciseIDs.count), let session = activeSession else { return }
-        let group = UUID()
-        for (offset, id) in exerciseIDs.enumerated() {
-            guard let record = session.exerciseRecordsArray.first(where: { $0.exercise?.id == id }) else { continue }
-            record.groupID = group
-            record.groupPosition = offset + 1
-        }
-        ModelSave.logged(modelContext, action: "WorkoutViewModel+SessionTools")
-        setMutationEpoch &+= 1
-    }
-
     /// Today's order as blocks (lifts and circuits) for the Reorder sheet.
     func todayCircuitPlan(orderedIDs: [UUID]) -> CircuitPlan {
         var seats: [UUID: (group: UUID, position: Int)] = [:]
@@ -320,24 +308,6 @@ extension WorkoutViewModel {
     func circuitStep(after exercise: Exercise, wasWarmup: Bool) -> (step: CircuitRoundStep, restSeconds: Int)? {
         guard !wasWarmup, let info = circuitRoundMembers(for: exercise) else { return nil }
         return (CircuitRounds.stepAfterLogging(exercise.id, members: info.members), CircuitRestStore.seconds(for: info.group))
-    }
-
-    /// Working sets advance inside the group. Warm-ups stay on this lift.
-    func circuitNext(after exercise: Exercise, wasWarmup: Bool) -> UUID? {
-        guard !wasWarmup, let session = activeSession else { return nil }
-        guard let record = currentRecord(for: exercise), let group = record.groupID else { return nil }
-        let members: [CircuitMember] = session.exerciseRecordsArray.compactMap { other in
-            guard other.groupID == group, let id = other.exercise?.id else { return nil }
-            let plannedWorking = other.plannedSetsArray.filter { !$0.isWarmup }.count
-            return CircuitMember(
-                exerciseID: id,
-                position: other.groupPosition,
-                isDone: other.isCompleted,
-                loggedWorkingSets: other.loggedSetsArray.filter { !$0.isWarmup }.count,
-                plannedWorkingCount: plannedWorking > 0 ? plannedWorking : nil
-            )
-        }
-        return CircuitAdvance.next(after: exercise.id, members: members)
     }
 
     // MARK: - Stack learning

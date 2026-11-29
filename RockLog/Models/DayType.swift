@@ -16,7 +16,6 @@ struct DayType: Hashable, Identifiable, Codable, Sendable, Comparable {
     let rawValue: String
 
     var id: String { rawValue }
-    var name: String { rawValue }
 
     init(rawValue: String) {
         self.rawValue = rawValue
@@ -53,9 +52,6 @@ struct DayType: Hashable, Identifiable, Codable, Sendable, Comparable {
 
     var upliftInk: Color { Color(hex: colorHex) }
     var upliftWash: Color { Color(hex: colorHex, opacity: 0.14) }
-
-    /// Legacy SwiftUI `Color` used in a few call sites before the design system.
-    var color: Color { upliftInk }
 
     /// Muscle groups that belong on this day — used to sort “Add exercise” pickers
     /// so Arms shows biceps/triceps first, Push shows chest/shoulders/triceps, etc.

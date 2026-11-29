@@ -17,7 +17,6 @@ final class GymMembershipStore {
     static let codeKey = "gymMembershipCode"
     static let labelKey = "gymMembershipLabel"
     static let formatKey = "gymMembershipFormat"
-    static let defaultLabel = "Gym membership"
 
     var code: String = "" {
         didSet { persistIfNeeded(code, key: Self.codeKey, old: oldValue) }
@@ -29,20 +28,6 @@ final class GymMembershipStore {
         didSet { persistIfNeeded(formatRaw, key: Self.formatKey, old: oldValue) }
     }
 
-    var format: Format {
-        get { Format(rawValue: formatRaw) ?? .code128 }
-        set { formatRaw = newValue.rawValue }
-    }
-
-    var displayLabel: String {
-        let t = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        return t.isEmpty ? Self.defaultLabel : t
-    }
-
-    var isConfigured: Bool {
-        !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
     private var isApplyingRemote = false
     private var kvsObserver: NSObjectProtocol?
 
@@ -52,19 +37,6 @@ final class GymMembershipStore {
 
         var id: String { rawValue }
 
-        var title: String {
-            switch self {
-            case .code128: "Barcode (Code 128)"
-            case .qr: "QR code"
-            }
-        }
-
-        var detail: String {
-            switch self {
-            case .code128: "Horizontal barcode most scanners expect"
-            case .qr: "Square QR — some apps / kiosks use this"
-            }
-        }
     }
 
     private init() {
@@ -159,19 +131,4 @@ final class GymMembershipStore {
         if !tb.isEmpty { return b }
         return nil
     }
-}
-
-/// Compatibility façade used by barcode generation and simple reads.
-enum GymMembershipPreferences {
-    static let codeKey = GymMembershipStore.codeKey
-    static let labelKey = GymMembershipStore.labelKey
-    static let formatKey = GymMembershipStore.formatKey
-    static let defaultLabel = GymMembershipStore.defaultLabel
-
-    typealias Format = GymMembershipStore.Format
-
-    static var code: String { GymMembershipStore.shared.code }
-    static var label: String { GymMembershipStore.shared.displayLabel }
-    static var format: Format { GymMembershipStore.shared.format }
-    static var isConfigured: Bool { GymMembershipStore.shared.isConfigured }
 }

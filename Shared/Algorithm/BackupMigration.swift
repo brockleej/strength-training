@@ -98,19 +98,6 @@ nonisolated struct BackupInspection: Equatable, Sendable {
         return found.value
     }
 
-    var summarySentence: String? {
-        var parts: [String] = []
-        if unknownKeyCount > 0 {
-            let noun = unknownKeyCount == 1 ? "field" : "fields"
-            parts.append("\(unknownKeyCount) \(noun) this version does not use")
-        }
-        if unknownEnumCount > 0 {
-            let noun = unknownEnumCount == 1 ? "value" : "values"
-            parts.append("\(unknownEnumCount) \(noun) this version does not know")
-        }
-        guard !parts.isEmpty else { return nil }
-        return parts.joined(separator: " and ") + " and will be reported, not applied."
-    }
 }
 
 private nonisolated let pathCap = 12

@@ -57,8 +57,6 @@ nonisolated struct CircuitPlan: Equatable, Sendable {
         self.blocks = blocks
     }
 
-    init(blocks: [ReorderBlock]) { self.blocks = blocks }
-
     var order: [UUID] { blocks.flatMap(\.liftIDs) }
 
     var circuits: [(group: UUID, lifts: [UUID])] {
@@ -99,14 +97,6 @@ nonisolated struct CircuitPlan: Equatable, Sendable {
         }
         rest.insert(contentsOf: moving, at: min(insertAt, rest.count))
         return rest
-    }
-
-    /// Reorder lifts inside one circuit.
-    mutating func moveInside(group: UUID, fromOffsets source: IndexSet, toOffset destination: Int) {
-        guard let index = blocks.firstIndex(where: { $0.id == group }),
-              case .circuit(_, var lifts) = blocks[index] else { return }
-        lifts = Self.moved(lifts, fromOffsets: source, toOffset: destination)
-        blocks[index] = .circuit(group: group, lifts: lifts)
     }
 
     /// Create a circuit, or replace an existing one when `editing` is its group.

@@ -13,7 +13,6 @@ enum RestTimerPreferences {
     static let soundEnabledKey = "restTimerSoundEnabled"
 
     static let defaultEnabled = true
-    static let defaultSoundEnabled = true
     /// 3 minutes — matches the original Focus default.
     static let defaultSeconds = 180
 

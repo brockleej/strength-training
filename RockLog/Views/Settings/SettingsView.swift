@@ -43,9 +43,6 @@ struct SettingsView: View {
     @AppStorage("progressionAggressiveness")
     private var aggressiveness: String = ProgressionAggressiveness.moderate.rawValue
 
-    @AppStorage(SplitSchedulePreferences.modeKey)
-    private var splitScheduleModeRaw: String = SplitScheduleMode.rolling.rawValue
-
     @AppStorage(RestTimerPreferences.enabledKey)
     private var restTimerEnabled: Bool = RestTimerPreferences.defaultEnabled
 
@@ -86,7 +83,6 @@ struct SettingsView: View {
 
     @State private var showWelcomeGuide = false
     @State private var showCoachPicker = false
-    @State private var showClearPlannedConfirm = false
 
     var body: some View {
         settingsStack
@@ -238,18 +234,6 @@ struct SettingsView: View {
                 NavigationStack {
                     CoachWorkoutPickerView()
                 }
-            }
-            .confirmationDialog(
-                "Remove unused planned workouts?",
-                isPresented: $showClearPlannedConfirm,
-                titleVisibility: .visible
-            ) {
-                Button("Remove leftover plan", role: .destructive) {
-                    ProgramImportService.removeUnusedPlannedSessions(context: modelContext)
-                }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Deletes planned workouts you haven’t started. Finished workouts stay in History.")
             }
             .confirmationDialog(
                 "Delete \(gymPendingDelete?.name ?? "this gym")?",
@@ -959,15 +943,6 @@ struct SettingsView: View {
     }
 
     // MARK: - Actions
-
-    private func sharePlannedWorkoutInstructions() {
-        do {
-            ShareSheetPresenter.presentFile(try ProgramAuthoringGuide.writeFile())
-        } catch {
-            errorMessage = error.localizedDescription
-            showError = true
-        }
-    }
 
     private func exportBackup() {
         do {

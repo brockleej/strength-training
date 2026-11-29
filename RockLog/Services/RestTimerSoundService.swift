@@ -107,14 +107,6 @@ enum RestTimerSoundService {
         endDuck()
     }
 
-    /// Fired once when the timer hits zero. Kept for callers that still want the old bundle.
-    static func playComplete() {
-        if RestTimerPreferences.isSoundEnabled {
-            playChirp(duck: true)
-        }
-        HapticService.restFinished()
-    }
-
     // MARK: - Session / engine
 
     /// Ducking is only for the chirp, then it comes off. There is no keep-alive.

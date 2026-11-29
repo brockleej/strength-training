@@ -87,15 +87,6 @@ enum CoachImportService {
         client.lastSessionDayType = sessions.first?.dayType ?? ""
     }
 
-    @discardableResult
-    static func upsert(
-        _ document: CoachSessionDocument,
-        into context: ModelContext,
-        client: CoachClient
-    ) throws -> CoachStoredSession {
-        try upsert([document], into: context, client: client)[0]
-    }
-
     static func makeClient(named name: String, athleteID: UUID, in context: ModelContext) throws -> CoachClient {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let client = CoachClient(

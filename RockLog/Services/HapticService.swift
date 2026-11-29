@@ -16,10 +16,6 @@ enum HapticService {
         generator.impactOccurred()
     }
 
-    static func exerciseCompleted() {
-        success()
-    }
-
     static func success() {
         notificationOccurred(.success)
     }

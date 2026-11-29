@@ -20,10 +20,6 @@ nonisolated struct CarrySet: Equatable, Sendable {
 }
 
 nonisolated struct CarryUndo: Equatable, Sendable {
-    /// Unlogged rows to put back, including a snap this edit caused.
-    var previous: [Int: (weight: Double, reps: Int)] {
-        stored.mapValues { ($0.weight, $0.reps) }
-    }
     var stored: [Int: CarrySnapshot]
 
     struct CarrySnapshot: Equatable, Sendable {

@@ -146,14 +146,6 @@ enum CoachExportService {
         return GymStackLookup.resolve(exerciseID: exercise.id, gymID: gym, homeGymID: home, profiles: profiles)
     }
 
-    static func encodedData(for session: WorkoutSession) throws -> Data {
-        try CoachSessionCodec.encode(document(from: session, athlete: CoachAthletePreferences.athlete))
-    }
-
-    static func writeTemporaryFile(for session: WorkoutSession) throws -> URL {
-        try writePackage(for: [session]).url
-    }
-
     /// One session → `rocklog.coach.session`. Two or more → `rocklog.coach.batch`.
     @MainActor
     static func writePackage(

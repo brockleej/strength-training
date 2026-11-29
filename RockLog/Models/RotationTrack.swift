@@ -35,14 +35,6 @@ enum RotationTrack: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
 
-    var pickerLabel: String {
-        switch self {
-        case .every: "Every week"
-        case .a: "A weeks"
-        case .b: "B weeks"
-        }
-    }
-
     var sessionFilterLabel: String {
         switch self {
         case .every: "All"

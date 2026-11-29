@@ -27,12 +27,6 @@ enum CoachAthletePreferences {
         }
     }
 
-    /// Raw field for Settings — empty means the default label is used on export.
-    nonisolated static var displayNameDraft: String {
-        get { AppDefaults.local.string(forKey: nameKey) ?? "" }
-        set { AppDefaults.local.set(newValue, forKey: nameKey) }
-    }
-
     nonisolated static var athleteID: UUID {
         if let raw = AppDefaults.local.string(forKey: idKey), let id = UUID(uuidString: raw) {
             return id

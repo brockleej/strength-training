@@ -58,7 +58,6 @@ enum AccessibilityID {
     static let workoutReorder = "workout.reorder"
     static let workoutEditDayPlan = "workout.editDayPlan"
     static let workoutCircuit = "workout.circuit"
-    static let workoutSaveOrderDay = "workout.saveOrderDay"
     static let workoutSaveOrderRemaining = "workout.saveOrderRemaining"
     static let workoutSaveToday = "workout.saveToday"
     static let workoutReorderCancel = "workout.reorderCancel"
@@ -99,8 +98,6 @@ enum AccessibilityID {
     static let focusReopenDismiss = "focus.reopenDismiss"
 
     static func focusSet(_ number: Int) -> String { "focus.set.\(number)" }
-    /// Button, pan begin, and pan cancel counts. UI tests pass `-RockLogDiag`.
-    static let focusHitLog = "focus.hitLog"
     static func diagBody(_ name: String) -> String { "diag.body.\(name)" }
     static let setDelete = "set.delete"
     static let setUndo = "set.undo"

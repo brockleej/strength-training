@@ -42,14 +42,6 @@ final class DayTypeRegistry {
         byName[name] ?? DayTypePalette.fallback(for: name)
     }
 
-    func resolve(_ name: String) -> DayType {
-        DayType(rawValue: name)
-    }
-
-    func contains(_ name: String) -> Bool {
-        byName[name] != nil
-    }
-
     // MARK: - Load / seed
 
     /// In-memory catalog only. Tests use this so tearDown does not open another store.
@@ -128,33 +120,6 @@ final class DayTypeRegistry {
         reload(context: context)
     }
 
-    /// Ensure every day-type name seen in exercises/sessions has a SplitDay
-    /// (used after backup restore so historical names keep styling).
-    func ensureDaysExist(names: Set<String>, context: ModelContext) {
-        guard !names.isEmpty else { return }
-        let existing = Set(((try? context.fetch(FetchDescriptor<SplitDay>())) ?? []).map(\.name))
-        var nextOrder = (((try? context.fetch(FetchDescriptor<SplitDay>())) ?? []).map(\.sortOrder).max() ?? -1) + 1
-        var inserted = false
-        for name in names.sorted() where !existing.contains(name) {
-            let def = DayTypePalette.fallback(for: name)
-            let day = SplitDay(
-                name: def.name,
-                systemImage: def.systemImage,
-                subtitle: def.subtitle,
-                colorHex: def.colorHex,
-                includesAllExercises: def.includesAllExercises,
-                sortOrder: nextOrder
-            )
-            context.insert(day)
-            nextOrder += 1
-            inserted = true
-        }
-        if inserted {
-            ModelSave.logged(context, action: "DayTypeRegistry")
-            reload(context: context)
-        }
-    }
-
     /// Insert or update a single custom day, then reload.
     func upsert(
         id: UUID?,
@@ -216,22 +181,6 @@ final class DayTypeRegistry {
         guard let row = rows.first(where: { $0.id == id }) else { return }
         guard canDelete(id: id, from: rows) else { return }
         context.delete(row)
-        ModelSave.logged(context, action: "DayTypeRegistry")
-        SeedData.markSplitConfigured(context: context)
-        reload(context: context)
-    }
-
-    func move(from source: IndexSet, to destination: Int, context: ModelContext) {
-        var rows = ((try? context.fetch(
-            FetchDescriptor<SplitDay>(sortBy: [
-                SortDescriptor(\SplitDay.sortOrder),
-                SortDescriptor(\SplitDay.name),
-            ])
-        )) ?? [])
-        rows.move(fromOffsets: source, toOffset: destination)
-        for (index, row) in rows.enumerated() {
-            row.sortOrder = index
-        }
         ModelSave.logged(context, action: "DayTypeRegistry")
         SeedData.markSplitConfigured(context: context)
         reload(context: context)

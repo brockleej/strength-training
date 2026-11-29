@@ -26,12 +26,6 @@ enum BodyWeightPreferences {
         }
     }
 
-    static var isSet: Bool { pounds > 0 }
-
-    static func format(_ value: Double = pounds) -> String {
-        guard value > 0 else { return "—" }
-        return StepperLogic.format(value) + " lb"
-    }
 }
 
 /// Per-exercise default for assist mode (pull-ups / dips / etc.).

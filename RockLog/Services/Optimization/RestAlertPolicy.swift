@@ -46,9 +46,6 @@ nonisolated struct RestAlertEffects: Equatable, Sendable {
 }
 
 nonisolated enum RestAlertPolicy {
-    /// Chirp options. Spoken audio is ducked, not interrupted, and not stopped.
-    static let chirpMixes = true
-    static let chirpDucks = true
     static let chirpInterruptsSpokenAudio = false
     /// No silent audio loop. A keep-alive is an App Review risk, and the end notification covers the background.
     static let usesAudioKeepAlive = false
@@ -154,9 +151,4 @@ nonisolated enum RestAlertPolicy {
         return effects
     }
 
-    static func onChirpFinished() -> RestAlertEffects {
-        var effects = RestAlertEffects()
-        effects.unduck = true
-        return effects
-    }
 }

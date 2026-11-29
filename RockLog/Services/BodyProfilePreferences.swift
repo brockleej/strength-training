@@ -56,8 +56,6 @@ final class BodyProfileStore {
         set { sexRaw = newValue.rawValue }
     }
 
-    var hasHeight: Bool { heightInches > 0 }
-    var hasWeight: Bool { weightPounds > 0 }
 
     private var isApplyingRemote = false
     private var kvsObserver: NSObjectProtocol?
@@ -87,14 +85,6 @@ final class BodyProfileStore {
         self.weightPounds = max(0, weightPounds)
         self.heightInches = max(0, heightInches)
         self.sex = sex
-    }
-
-    static func formatHeight(_ inches: Double) -> String {
-        guard inches > 0 else { return "—" }
-        let total = Int(inches.rounded())
-        let feet = total / 12
-        let rem = total % 12
-        return "\(feet)′\(rem)\""
     }
 
     // MARK: - Private
@@ -185,7 +175,6 @@ final class BodyProfileStore {
 
 /// Static façade for call sites that only need a quick read.
 enum BodyProfilePreferences {
-    static let heightInchesKey = BodyProfileStore.heightInchesKey
     static let sexKey = BodyProfileStore.sexKey
 
     static var heightInches: Double {
@@ -198,9 +187,4 @@ enum BodyProfilePreferences {
         set { BodyProfileStore.shared.sex = newValue }
     }
 
-    static var hasHeight: Bool { BodyProfileStore.shared.hasHeight }
-
-    static func formatHeight(_ inches: Double = heightInches) -> String {
-        BodyProfileStore.formatHeight(inches)
-    }
 }

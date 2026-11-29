@@ -172,10 +172,6 @@ struct BackupSummary: Equatable {
         !splitDayNames.isEmpty && assignedExerciseCount > 0
     }
 
-    var hasAnyData: Bool {
-        !splitDayNames.isEmpty || exerciseCount > 0 || sessionCount > 0
-    }
-
     var splitPhrase: String {
         let days = splitDayNames.isEmpty ? "no split days" : splitDayNames.joined(separator: ", ")
         let liftWord = assignedExerciseCount == 1 ? "exercise" : "exercises"

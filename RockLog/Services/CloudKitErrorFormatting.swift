@@ -41,10 +41,6 @@ enum CloudKitErrorFormatting {
         return CloudKitErrorSummary(message: message, codes: codes, isRetryable: isRetryable)
     }
 
-    static func message(for ns: NSError) -> String {
-        summarize(ns)?.message ?? ns.localizedDescription
-    }
-
     // MARK: - Unwrap
 
     private static func leafCloudKitErrors(in ns: NSError) -> [NSError] {

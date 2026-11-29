@@ -108,15 +108,6 @@ enum ProgramImportService {
         "Today would rotate through this file’s days instead of your current split. Keep my current split leaves your days alone; the planned workouts are added either way. Finished workouts stay in History."
     }
 
-    static func replaceSplitPrompt() -> RestorePrompt {
-        RestorePrompt(
-            title: useThisSplitTitle,
-            message: replaceSplitMessage(),
-            confirmTitle: useThisSplitConfirmTitle,
-            cancelTitle: keepCurrentSplitTitle
-        )
-    }
-
     static func resultMessage(summary: ProgramImportSummary, replacedSplit: Bool) -> String {
         if summary.sessionCount == 0 {
             return replacedSplit

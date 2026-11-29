@@ -14,8 +14,6 @@ struct PlannedWorkoutPreviewView: View {
     var onStart: () -> Void
     var onDelete: (() -> Void)?
 
-    @Environment(\.dismiss) private var dismiss
-
     /// "Lower A" / "Upper B" from the session's own track.
     private var title: String {
         PlannedBlockQueue.trackedDayTitle(dayName: session.day.rawValue, track: session.track)

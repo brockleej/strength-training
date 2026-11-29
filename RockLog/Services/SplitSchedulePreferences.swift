@@ -16,13 +16,6 @@ enum SplitScheduleMode: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var title: String {
-        switch self {
-        case .rolling: "Rolling"
-        case .weekly: "Strict weekly"
-        }
-    }
-
     /// Short label for Settings rows / segmented control when space is tight.
     var shortTitle: String {
         switch self {

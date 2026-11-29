@@ -23,11 +23,6 @@ enum RestTimerNotificationScheduler {
         return ids
     }()
 
-    /// No-op: rest timer does not use notification permission (audio path only).
-    static func requestAuthorizationIfNeeded(completion: (() -> Void)? = nil) {
-        DispatchQueue.main.async { completion?() }
-    }
-
     /// Remove pending/delivered rest-timer notifications (including leftovers from older builds).
     static func cancelAll() {
         let center = UNUserNotificationCenter.current()
@@ -71,19 +66,6 @@ enum RestTimerNotificationScheduler {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [backupID])
         center.removeDeliveredNotifications(withIdentifiers: [backupID])
-    }
-
-    /// Replaces any pending end notification. Nil clears it. Does not schedule ticks.
-    static func reschedule(endDate: Date?, exerciseName: String = "Rest") {
-        cancelAll()
-        guard let endDate, endDate.timeIntervalSinceNow > 0.2 else { return }
-        UNUserNotificationCenter.current().getNotificationSettings { settings in
-            guard settings.authorizationStatus == .authorized
-                    || settings.authorizationStatus == .provisional
-                    || settings.authorizationStatus == .ephemeral
-            else { return }
-            armBackup(at: endDate, exerciseName: exerciseName)
-        }
     }
 
     /// Ask once, from the moment he leaves the app during a rest.

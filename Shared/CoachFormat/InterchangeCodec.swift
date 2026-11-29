@@ -14,7 +14,6 @@ nonisolated enum InterchangeFormat {
     static let currentVersion = 1
     /// A compatible next stamp. Stepping up or down does not drop keys.
     static let walkableVersion = 2
-    static let weightUnitKey = "weightUnit"
     static let canonicalUnit = "lb"
 }
 

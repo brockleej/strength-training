@@ -50,18 +50,6 @@ final class BodyMetricsViewModel {
             .map { ($0.date, $0.value) }
     }
 
-    @discardableResult
-    func log(kind: BodyMetricKind, value: Double, date: Date = .now, note: String = "") -> BodyMetricEntry? {
-        guard value > 0 else { return nil }
-        let entry = BodyMetricEntry(kind: kind, value: value, date: date, note: note)
-        modelContext.insert(entry)
-        // Keep assisted-lift body weight in sync.
-        ModelSave.logged(modelContext, action: "BodyMetricsViewModel")
-        reload()
-        syncSettingsWeight()
-        return entry
-    }
-
     /// Log several metrics for one check-in date.
     func logCheckIn(_ values: [BodyMetricKind: Double], date: Date = .now) {
         for (kind, value) in values where value > 0 {
@@ -82,21 +70,6 @@ final class BodyMetricsViewModel {
             afterLogging: weighIns,
             previousSettings: BodyWeightPreferences.pounds
         )
-    }
-
-    func delete(_ entry: BodyMetricEntry) {
-        let wasWeight = entry.kind == .weight
-        modelContext.delete(entry)
-        ModelSave.logged(modelContext, action: "BodyMetricsViewModel")
-        reload()
-        // Keep assisted-lift BW in sync when the latest weight log is removed.
-        if wasWeight {
-            if let remaining = latest(.weight)?.value, remaining > 0 {
-                BodyWeightPreferences.pounds = remaining
-            } else {
-                BodyWeightPreferences.pounds = 0
-            }
-        }
     }
 
     /// Weight for composition: latest log, else Settings body weight.

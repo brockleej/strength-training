@@ -256,11 +256,6 @@ nonisolated enum StackLearning {
         return (divisor, offset)
     }
 
-    /// Kept so older call sites can ask for the step alone.
-    static func sessionStep(correctedPounds: [Double]) -> Double? {
-        pair(correctedPounds: correctedPounds)?.step
-    }
-
     static func sharedOffset(_ weights: [Double], step: Double) -> Double? {
         guard step > 0 else { return nil }
         var candidates = weights.map { positiveRemainder($0, step: step) }

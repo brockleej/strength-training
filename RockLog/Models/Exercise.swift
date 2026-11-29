@@ -74,12 +74,6 @@ final class Exercise {
         return RestSeed.seconds(name: name, muscles: muscleGroup, settingsFallback: settingsFallback)
     }
 
-    func trainsMuscle(_ name: String) -> Bool {
-        let target = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !target.isEmpty else { return false }
-        return muscleGroupNames.contains { $0.caseInsensitiveCompare(target) == .orderedSame }
-    }
-
     // MARK: - History helpers
 
     /// Most recent completed session record for this exercise in the given mode.

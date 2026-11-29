@@ -48,15 +48,9 @@ extension Color {
         static let repsTint = Color(hex: 0xFFFFFF)     // = fg
 
         // Day types (vivid defaults — live day colors come from DayType.upliftInk)
-        static let armsInk = Color(hex: 0xFF4D88)
-        static let armsWash = Color(hex: 0xFF4D88, opacity: 0.14)
         static let legsInk = Color(hex: 0x3F9CFF)
-        static let legsWash = Color(hex: 0x3F9CFF, opacity: 0.14)
-        static let fullInk = Color(hex: 0xB569FF)
-        static let fullWash = Color(hex: 0xB569FF, opacity: 0.14)
 
         // Training mode
-        static let strength = Color(hex: 0xFFFFFF)
         static let endurance = Color(hex: 0xFF8B47)
 
         // Semantic
