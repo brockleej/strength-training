@@ -30,6 +30,8 @@ struct FocusView: View {
     @State private var historyExpanded = false
     /// Note field has the keyboard. Hide the log footer so Cancel/Save stay reachable.
     @State private var isNoteEditing = false
+    /// Warm-up ramp chips sit behind "Warm-up ▸" on the info line.
+    @State private var rampExpanded = false
     @AppStorage(MassUnitPreferences.key) private var massUnitRaw = MassUnit.pounds.rawValue
     /// One prior-session and machine-step lookup per change, not per read (speed pass).
     @State private var lookups = FocusLookupCache()
@@ -114,10 +116,6 @@ struct FocusView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     Color.clear.frame(height: 56)   // glass-header clearance
-                    if !workoutVM.isRevisitingSavedSession {
-                        LiveHealthKitCard(service: workoutVM.healthKitService)
-                            .padding(.horizontal, 20)
-                    }
                     justFinishedBanner
                     titleSection
                     // Sets first (with last-session inline) so logging doesn’t
@@ -134,36 +132,13 @@ struct FocusView: View {
             .scrollIndicators(.hidden)
 
             GlassHeader {
-                // Hierarchy: Workout (list) → this exercise. Label the parent, not the leaf.
-                Button {
-                    dismiss()
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 13, weight: .bold))
-                        Text("Workout")
-                            .font(.uplift.text(14, weight: .semibold))
-                    }
-                    .foregroundStyle(Color.uplift.fg)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 9)
-                    .background(Capsule().fill(Color.uplift.surface1))
+                // Wide phones get the full back label and chip; the SE drops
+                // the elapsed time first, then the back label. Same controls.
+                ViewThatFits(in: .horizontal) {
+                    headerRow(compactBack: false, compactChip: false)
+                    headerRow(compactBack: false, compactChip: true)
+                    headerRow(compactBack: true, compactChip: true)
                 }
-                .buttonStyle(.plain)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-                .accessibilityIdentifier(AccessibilityID.focusBack)
-                .accessibilityLabel("Back to workout")
-                .accessibilityHint("Return to the workout exercise list to finish or change lifts")
-
-                Spacer()
-                Text("Lift \(liftIndex) · \(totalLifts)")
-                    .textCase(.uppercase)
-                    .font(.uplift.text(11, weight: .semibold))
-                    .tracking(0.4)
-                    .foregroundStyle(Color.uplift.fgMuted)
-                Spacer()
-                overflowMenu
             }
 
             prBannerOverlay
@@ -177,6 +152,9 @@ struct FocusView: View {
                 focusVM = makeFocusVM()
             }
             workoutVM.resumeCircuitBreakIfNeeded(for: exercise)
+            if !loggedSets.isEmpty, showsSwipeHint {
+                SwipeHintPolicy.note(session: workoutVM.activeSession?.id.uuidString)
+            }
         }
         .onChange(of: workoutVM.selectedMode) {
             let opening = currentPrefill()
@@ -192,6 +170,12 @@ struct FocusView: View {
             focusVM = makeFocusVM()
             historyExpanded = false
             isNoteEditing = false
+        }
+        .onChange(of: loggedSets.isEmpty) { _, empty in
+            // The hint appears with the first logged set; count this workout then.
+            if !empty, showsSwipeHint {
+                SwipeHintPolicy.note(session: workoutVM.activeSession?.id.uuidString)
+            }
         }
         .onChange(of: loggedSetIDs) { _, ids in
             // Only build a prefill when the set being edited is gone. Every Log set
@@ -252,10 +236,11 @@ struct FocusView: View {
                     VStack(spacing: 12) {
                         circuitStrip
                         stepperFooter(focusVM)
-                        comparisonLine(focusVM)
-                        loadAndStackRow
+                        infoLine(focusVM)
+                        if rampExpanded {
+                            warmupRampRow(focusVM)
+                        }
                         carryUndoLine
-                        warmupRampRow(focusVM)
                         actionBar(focusVM)
                     }
                 }
@@ -363,9 +348,100 @@ struct FocusView: View {
             },
             onSelectPlanned: { planned in
                 loadSnapshot(planned)
-            }
+            },
+            showsSwipeHint: showsSwipeHint
         )
         return card
+    }
+
+    /// Back · ‹ 3 / 8 › · heart rate · •••  (Nov 29: Prev/Next and the
+    /// HealthKit card moved up here from the title row and the scroll area).
+    private func headerRow(compactBack: Bool, compactChip: Bool) -> some View {
+        HStack(spacing: 8) {
+            // Hierarchy: Workout (list) → this exercise. Label the parent, not the leaf.
+            Button {
+                dismiss()
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 13, weight: .bold))
+                    if !compactBack {
+                        Text("Workout")
+                            .font(.uplift.text(14, weight: .semibold))
+                    }
+                }
+                .foregroundStyle(Color.uplift.fg)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .frame(minWidth: 44, minHeight: 44)
+                .background(Capsule().fill(Color.uplift.surface1))
+            }
+            .buttonStyle(.plain)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .accessibilityIdentifier(AccessibilityID.focusBack)
+            .accessibilityLabel("Back to workout")
+            .accessibilityHint("Return to the workout exercise list to finish or change lifts")
+
+            Spacer(minLength: 4)
+            liftNavigator
+            Spacer(minLength: 4)
+            if !workoutVM.isRevisitingSavedSession {
+                LiveHealthKitChip(service: workoutVM.healthKitService, compact: compactChip)
+            }
+            overflowMenu
+        }
+    }
+
+    private var liftNavigator: some View {
+        HStack(spacing: 2) {
+            if hasPrevious {
+                Button {
+                    onPrevious?()
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Color.uplift.fgMuted)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(AccessibilityID.focusPrevious)
+                .accessibilityLabel("Previous exercise")
+            }
+            Text("\(liftIndex) / \(totalLifts)")
+                .font(.uplift.mono(12, weight: .semibold))
+                .foregroundStyle(Color.uplift.fgMuted)
+                .lineLimit(1)
+                .fixedSize()
+                .accessibilityLabel("Lift \(liftIndex) of \(totalLifts)")
+                .accessibilityIdentifier(AccessibilityID.focusLiftPosition)
+            if hasNext {
+                Button {
+                    onNext?()
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(Color.uplift.onAccent)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(Color.uplift.accent))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(AccessibilityID.focusNext)
+                .accessibilityLabel("Next unfinished exercise")
+            }
+        }
+    }
+
+    /// First few workouts only (Nov 29). Counted when the hint is first shown.
+    private var showsSwipeHint: Bool {
+        SwipeHintPolicy.shows(seen: SwipeHintPolicy.seen(), session: workoutVM.activeSession?.id.uuidString)
+    }
+
+    private var storedNote: String {
+        exercise.notes.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private var titleSection: some View {
@@ -381,65 +457,60 @@ struct FocusView: View {
                     .font(.uplift.text(11, weight: .semibold))
                     .tracking(0.4)
                     .foregroundStyle(exercise.day.upliftInk)
-                Spacer(minLength: 0)
-                if hasNext || hasPrevious {
-                    HStack(spacing: 8) {
-                        if hasPrevious {
-                            Button {
-                                onPrevious?()
-                            } label: {
-                                Image(systemName: "chevron.left")
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(Color.uplift.fgMuted)
-                                    .frame(width: 44, height: 44)
-                                    .background(Circle().fill(Color.uplift.surface1))
-                            }
-                            .buttonStyle(.plain)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .accessibilityIdentifier(AccessibilityID.focusPrevious)
-                            .accessibilityLabel("Previous exercise")
-                        }
-                        if hasNext {
-                            Button {
-                                onNext?()
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Text("Next")
-                                        .font(.uplift.text(13, weight: .semibold))
-                                    Image(systemName: "chevron.right")
-                                        .font(.system(size: 12, weight: .bold))
-                                }
-                                .foregroundStyle(Color.uplift.onAccent)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 9)
-                                .frame(minWidth: 44, minHeight: 44)
-                                .background(Capsule().fill(Color.uplift.accent))
-                            }
-                            .buttonStyle(.plain)
-                            .frame(minWidth: 44, minHeight: 44)
-                            .accessibilityIdentifier(AccessibilityID.focusNext)
-                            .accessibilityLabel("Next unfinished exercise")
-                        }
+                    .lineLimit(1)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(exercise.name)
+                    .font(.uplift.display(30, weight: .bold))
+                    .kerning(-0.7)
+                    .foregroundStyle(Color.uplift.fg)
+                    .lineLimit(2)
+                if !isNoteEditing {
+                    Button {
+                        isNoteEditing = true
+                    } label: {
+                        Image(systemName: storedNote.isEmpty ? "note.text.badge.plus" : "note.text")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(storedNote.isEmpty ? Color.uplift.fgDim : Color.uplift.fgMuted)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(AccessibilityID.focusNoteButton)
+                    .accessibilityLabel(storedNote.isEmpty ? "Add a note" : "Edit note")
+                    .accessibilityHint("Describe difficulty, next time, or a modification")
                 }
+                Spacer(minLength: 0)
             }
-            Text(exercise.name)
-                .font(.uplift.display(30, weight: .bold))
-                .kerning(-0.7)
-                .foregroundStyle(Color.uplift.fg)
-                .lineLimit(2)
-
-            ExerciseNoteCard(exercise: exercise, isEditing: $isNoteEditing) { text in
+            if !storedNote.isEmpty && !isNoteEditing {
+                Button {
+                    isNoteEditing = true
+                } label: {
+                    Text(storedNote)
+                        .font(.uplift.text(13, weight: .medium))
+                        .foregroundStyle(Color.uplift.fgMuted)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(AccessibilityID.focusNoteLine)
+                .accessibilityLabel("Exercise note: \(storedNote)")
+                .accessibilityHint("Edit the note")
+            }
+            ExerciseNoteCard(exercise: exercise, isEditing: $isNoteEditing, onSave: { text in
                 workoutVM.saveExerciseNote(text, for: exercise)
-            }
+            }, hidesWhenIdle: true)
         }
         .padding(.horizontal, 20)
         .padding(.top, 14)
-        .padding(.bottom, 14)
+        .padding(.bottom, 10)
     }
 
     private var overflowMenu: some View {
         Menu {
+            let _ = workoutVM.restTimerPreferenceEpoch
             Button {
                 workoutVM.presentSessionReorder = true
             } label: {
@@ -473,6 +544,48 @@ struct FocusView: View {
                 let next = workoutVM.selectedMode == .highWeightLowReps ? "Endurance" : "Strength"
                 Label("Switch to \(next) mode", systemImage: "arrow.triangle.2.circlepath")
             }
+            // Moved here from the footer (Nov 29): load type, plus the Assist and
+            // Sides switches on lifts that don't show those chips.
+            Menu {
+                ForEach(LoadMode.allCases, id: \.self) { mode in
+                    Button {
+                        exercise.loadMode = mode
+                        ModelSave.logged(workoutVM.modelContext, action: "FocusView")
+                    } label: {
+                        if exercise.loadMode == mode {
+                            Label(mode.menuLabel, systemImage: "checkmark")
+                        } else {
+                            Text(mode.menuLabel)
+                        }
+                    }
+                }
+            } label: {
+                Label("Load type: \(exercise.loadMode.title)", systemImage: "scalemass")
+            }
+            .accessibilityIdentifier(AccessibilityID.focusLoadMode)
+            if let focusVM, !showsAssistChip(focusVM) {
+                Button {
+                    toggleAssist(focusVM)
+                } label: {
+                    Label(focusVM.isAssisted ? "Assist: on" : "Assist (machine helps)", systemImage: "arrow.down.to.line")
+                }
+                .accessibilityIdentifier(AccessibilityID.focusMenuAssist)
+            }
+            if let focusVM, !showsSidesChip(focusVM) {
+                Button {
+                    focusVM.isEachSide.toggle()
+                } label: {
+                    Label(focusVM.isEachSide ? "Each side: on" : "Each side (left + right)", systemImage: "arrow.left.and.right")
+                }
+                .accessibilityIdentifier(AccessibilityID.focusMenuSides)
+            }
+            Button {
+                workoutVM.setRestTimerEnabled(!workoutVM.isRestTimerEnabled(for: exercise), for: exercise)
+            } label: {
+                Label(workoutVM.isRestTimerEnabled(for: exercise) ? "Auto-rest for this lift: on" : "Auto-rest for this lift: off",
+                      systemImage: "timer")
+            }
+            .accessibilityIdentifier(AccessibilityID.focusMenuRest)
             Button(role: .destructive) {
                 showRemoveConfirm = true
             } label: {
@@ -502,24 +615,54 @@ struct FocusView: View {
         return model
     }
 
+    /// Assist shows only on lifts that use it (Nov 29); otherwise it lives in •••.
+    private func showsAssistChip(_ focusVM: FocusViewModel) -> Bool {
+        FocusChipPolicy.showsAssist(
+            loadMode: exercise.loadMode,
+            isAssistedNow: focusVM.isAssisted,
+            prefersAssist: ExerciseAssistPreferences.prefersAssist(for: exercise.id),
+            historyHasAssist: lastCompletedRecord?.loggedSetsArray.contains { $0.isAssisted } == true
+        )
+    }
+
+    /// Sides shows only on lifts logged per side; otherwise it lives in •••.
+    private func showsSidesChip(_ focusVM: FocusViewModel) -> Bool {
+        FocusChipPolicy.showsSides(
+            isEachSideNow: focusVM.isEachSide,
+            historyHasEachSide: lastCompletedRecord?.loggedSetsArray.contains { $0.isEachSide } == true,
+            planHasEachSide: plannedSetsForCard.contains { $0.isEachSide },
+            loggedHasEachSide: loggedSets.contains { $0.isEachSide }
+        )
+    }
+
+    private func toggleAssist(_ focusVM: FocusViewModel) {
+        focusVM.isAssisted.toggle()
+        ExerciseAssistPreferences.setPrefersAssist(focusVM.isAssisted, for: exercise.id)
+        focusVM.userEdited()
+    }
+
     private func stepperFooter(_ focusVM: FocusViewModel) -> some View {
         @Bindable var vm = focusVM
+        let showAssist = showsAssistChip(focusVM)
+        let showSides = showsSidesChip(focusVM)
+        let unit = MassUnitPreferences.unit
         return HStack(spacing: 10) {
             UpliftStepper(
                 label: vm.isAssisted ? "Assist" : "Weight",
-                unit: MassUnitPreferences.unit.rawValue,
+                unit: unit.rawValue,
                 value: $vm.weight, step: focusVM.weightStep, range: 0...1000,
                 targetDelta: vm.isAssisted ? nil : focusVM.weightDelta,
                 onUserEdit: { focusVM.userEdited() },
                 onStepHintTap: { focusVM.cycleWeightStep() },
-                flagTitle: "Assist",
+                flagTitle: showAssist ? "Assist" : nil,
                 flagIsOn: vm.isAssisted,
-                onFlagTap: {
-                    vm.isAssisted.toggle()
-                    ExerciseAssistPreferences.setPrefersAssist(vm.isAssisted, for: exercise.id)
-                    focusVM.userEdited()
-                },
+                onFlagTap: { toggleAssist(focusVM) },
                 flagAccessibilityHint: "Assisted bodyweight lift. Enter machine assistance; tonnage uses body weight minus assist.",
+                flagIdentifier: AccessibilityID.focusAssist,
+                stepMenu: { AnyView(stepMenuContent(focusVM)) },
+                stepMenuLabel: "± \(StepperLogic.format(focusVM.weightStep)) \(unit.rawValue)",
+                stepMenuAccessibilityLabel: "Weight step \(StepperLogic.format(focusVM.weightStep)) \(unit.rawValue). \(machineStepsPillText). Opens step size and machine steps",
+                stepMenuIdentifier: AccessibilityID.stackOverride,
                 icon: "scalemass.fill",
                 iconTint: .uplift.weightTint
             )
@@ -528,14 +671,43 @@ struct FocusView: View {
                 value: $vm.reps, step: 1, range: 1...100,
                 targetDelta: focusVM.repsDelta,
                 onUserEdit: { focusVM.userEdited() },
-                flagTitle: "Sides",
+                flagTitle: showSides ? "Sides" : nil,
                 flagIsOn: vm.isEachSide,
                 onFlagTap: { vm.isEachSide.toggle() },
                 flagAccessibilityHint: "Marks reps as left and right — volume counts both sides",
+                flagIdentifier: AccessibilityID.focusSides,
                 icon: "repeat", iconTint: .uplift.fgMuted
             )
         }
         .padding(.horizontal, 12)
+    }
+
+    /// Behind the Weight step hint: the +/− step and this machine's weight jumps
+    /// (the machine-steps pill moved here from the footer, Nov 29).
+    @ViewBuilder
+    private func stepMenuContent(_ focusVM: FocusViewModel) -> some View {
+        let unit = MassUnitPreferences.unit
+        let cycle = focusVM.stepCycle
+        if cycle.count > 1 {
+            let nextStep = cycle[((cycle.firstIndex(of: focusVM.weightStep) ?? -1) + 1) % cycle.count]
+            Button {
+                focusVM.cycleWeightStep()
+            } label: {
+                Label("+/− by \(StepperLogic.format(nextStep)) \(unit.rawValue) (now \(StepperLogic.format(focusVM.weightStep)))", systemImage: "plusminus")
+            }
+        }
+        Section("Weight jumps on this machine") {
+            ForEach(MachineSteps.options(for: unit), id: \.self) { step in
+                Button(MachineSteps.optionLabel(step, unit: unit)) {
+                    chooseMachineStep(step)
+                }
+            }
+        }
+        Button("No machine steps") { chooseMachineStep(nil) }
+        Button("Forget learned steps") {
+            workoutVM.clearLearnedStack(exercise: exercise)
+            focusVM.adoptMachineStep(machineStepForStepper)
+        }
     }
 
     /// Only for a lift in a circuit: a round pill and a strip of the circuit's lifts.
@@ -648,33 +820,93 @@ struct FocusView: View {
         .accessibilityIdentifier(AccessibilityID.focusSetProgress)
     }
 
-    private func comparisonLine(_ focusVM: FocusViewModel) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if !focusVM.openingLineText.isEmpty {
-                Text(focusVM.openingLineText)
-                    .font(.uplift.text(12, weight: .medium))
-                    .foregroundStyle(Color.uplift.fgMuted)
-                    .accessibilityIdentifier(AccessibilityID.focusComparison)
+    private func comparisonText(_ text: String) -> some View {
+        Text(text)
+            .font(.uplift.text(12, weight: .medium))
+            .foregroundStyle(Color.uplift.fgMuted)
+            .accessibilityIdentifier(AccessibilityID.focusComparison)
+    }
+
+    /// Ramp chips for the first set of a lift that wants them (behind "Warm-up ▸").
+    private func warmupRamp(_ focusVM: FocusViewModel) -> [WeightReps] {
+        guard exercise.suggestWarmupRamp, loggedSets.isEmpty else { return [] }
+        let working = MassMath.storedPounds(fromEntered: focusVM.offeredWeight, unit: MassUnitPreferences.unit)
+        return WarmupPolicy.ramp(workingWeight: working, stack: stack)
+    }
+
+    /// Last time · plates · Warm-up ▸ on one line (Nov 29: three rows merged).
+    private func infoLine(_ focusVM: FocusViewModel) -> some View {
+        let showsPlates = PlateLinePolicy.shows(
+            isAssisted: focusVM.isAssisted,
+            loadMode: exercise.loadMode,
+            stack: stack
+        )
+        let hasRamp = !warmupRamp(focusVM).isEmpty
+        let comparison = focusVM.openingLineText
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            // One line when it fits; on a narrow phone the plates drop under it.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if !comparison.isEmpty {
+                        comparisonText(comparison).fixedSize()
+                    }
+                    if showsPlates {
+                        if !comparison.isEmpty {
+                            Text("·")
+                                .font(.uplift.text(12, weight: .medium))
+                                .foregroundStyle(Color.uplift.fgDim)
+                                .accessibilityHidden(true)
+                        }
+                        // Its own view: only this line redraws on each stepper tap (speed pass).
+                        FocusPlateReadout(focusVM: focusVM).fixedSize()
+                    }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    if !comparison.isEmpty {
+                        comparisonText(comparison)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if showsPlates {
+                        FocusPlateReadout(focusVM: focusVM)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                }
             }
-            if PlateLinePolicy.shows(
-                isAssisted: focusVM.isAssisted,
-                loadMode: exercise.loadMode,
-                stack: stack
-            ) {
-                // Its own view: only this line redraws on each stepper tap (speed pass).
-                FocusPlateReadout(focusVM: focusVM)
+            Spacer(minLength: 0)
+            if hasRamp {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { rampExpanded.toggle() }
+                } label: {
+                    HStack(spacing: 2) {
+                        Text("Warm-up")
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 9, weight: .bold))
+                            .rotationEffect(.degrees(rampExpanded ? 90 : 0))
+                    }
+                    .font(.uplift.text(12, weight: .semibold))
+                    .foregroundStyle(Color.uplift.customBadge)
+                    .fixedSize()
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(AccessibilityID.focusWarmupRampToggle)
+                .accessibilityLabel(rampExpanded ? "Hide warm-up sets" : "Show warm-up sets")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
-        .padding(.top, 6)
     }
 
     private func actionBar(_ focusVM: FocusViewModel) -> some View {
         @Bindable var vm = focusVM
 
         return VStack(spacing: 12) {
-            restTimerCard()
+            if workoutVM.isResting {
+                restBar()
+            }
 
             // Warm + Log / Update + Done (Done matches Warm size, far right)
             VStack(spacing: 8) {
@@ -682,14 +914,12 @@ struct FocusView: View {
                     Button {
                         vm.isWarmup.toggle()
                     } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: vm.isWarmup ? "flame.fill" : "flame")
-                                .font(.system(size: 14, weight: .semibold))
-                            Text("Warm")
-                                .font(.uplift.text(14, weight: .semibold))
-                        }
+                        // Icon only since Nov 29; VoiceOver still says Warm-up on/off.
+                        Image(systemName: vm.isWarmup ? "flame.fill" : "flame")
+                            .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(vm.isWarmup ? Color.uplift.customBadge : Color.uplift.fgMuted)
-                        .padding(.horizontal, 14)
+                        .frame(minWidth: 20)
+                        .padding(.horizontal, 13)
                         .padding(.vertical, 14)
                         .background {
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -704,6 +934,7 @@ struct FocusView: View {
                         }
                     }
                     .buttonStyle(.plain)
+                    .fixedSize()
                     .accessibilityIdentifier(AccessibilityID.focusWarmup)
                     .accessibilityLabel(vm.isWarmup ? "Warm-up on" : "Warm-up off")
                     .accessibilityAddTraits(vm.isWarmup ? [.isSelected] : [])
@@ -729,6 +960,11 @@ struct FocusView: View {
                     .accessibilityIdentifier(
                         FocusLogControl.identifier(isEditing: focusVM.isEditingSet)
                     )
+                    .layoutPriority(1)
+
+                    if !workoutVM.isResting {
+                        restPill()
+                    }
 
                     doneWithLiftButton
                 }
@@ -863,6 +1099,7 @@ struct FocusView: View {
             }
         }
         .buttonStyle(.plain)
+        .fixedSize()
         .accessibilityIdentifier(AccessibilityID.focusDone)
         .accessibilityLabel(done ? "Resume this lift" : "Done with this lift")
         .accessibilityHint(
@@ -872,120 +1109,120 @@ struct FocusView: View {
         )
     }
 
-    /// The countdown and the on/off switch are separate. Tapping the time,
-    /// −15, +15, or Skip does not turn rest off for this lift.
-    private func restTimerCard() -> some View {
-        @Bindable var wvm = workoutVM
-        // Read epoch so toggles refresh the card.
+    /// Idle rest (Nov 29): a small pill next to Log set. Tap starts a rest;
+    /// press and hold for auto-rest on/off for this lift. Starting a rest never
+    /// changes the auto-rest setting.
+    private func restPill() -> some View {
+        let wvm = workoutVM
         let _ = wvm.restTimerPreferenceEpoch
         let timerOn = wvm.isRestTimerEnabled(for: exercise)
-        // Show live countdown even on a timer-off lift (you may still be resting
-        // from the end of a previous super-set).
-        let showCountdown = wvm.isResting
-
-        return HStack(spacing: 10) {
-            Image(systemName: timerOn
-                  ? (showCountdown ? "timer" : "timer.circle.fill")
-                  : "timer.circle")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(
-                    showCountdown
-                        ? Color.uplift.accent
-                        : (timerOn ? Color.uplift.fg : Color.uplift.fgDim)
-                )
-                .frame(width: 28)
-                .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(wvm.isResting && wvm.circuitBreak != nil
-                     ? "Rest after round \(wvm.circuitBreak?.completedRound ?? 1)"
-                     : (timerOn ? "Rest · this lift" : "Rest off · this lift"))
-                    .font(.uplift.text(11, weight: .semibold))
-                    .tracking(0.3)
-                    .textCase(.uppercase)
-                    .foregroundStyle(Color.uplift.fgMuted)
-                    .lineLimit(1)
-
-                if showCountdown {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
-                        Text(timeString(from: max(0, wvm.restEndDate?.timeIntervalSince(context.date) ?? 0)))
-                            .font(.uplift.mono(26, weight: .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(Color.uplift.fg)
-                            .contentTransition(.numericText())
-                    }
-                    .accessibilityLabel(restAccessibilityLabel(timerOn: timerOn))
-                } else if timerOn {
-                    Text(timeString(from: Double(wvm.restSeconds(for: exercise))))
-                        .font(.uplift.mono(26, weight: .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(Color.uplift.fgMuted)
-                        .accessibilityLabel("Rest \(timeString(from: Double(wvm.restSeconds(for: exercise))))")
-                } else {
-                    Text("Manual only")
-                        .font(.uplift.text(15, weight: .semibold))
-                        .foregroundStyle(Color.uplift.fgDim)
-                }
+        let seconds = Double(wvm.restSeconds(for: exercise))
+        return Menu {
+            Button {
+                wvm.startRest(exercise: exercise)
+            } label: {
+                Label("Start \(timeString(from: seconds)) rest", systemImage: "timer")
             }
-
-            Toggle("Rest for this lift", isOn: Binding(
-                get: { timerOn },
-                set: { wvm.setRestTimerEnabled($0, for: exercise) }
-            ))
-            .labelsHidden()
-            .tint(Color.uplift.accent)
+            Button {
+                wvm.setRestTimerEnabled(!timerOn, for: exercise)
+            } label: {
+                Label(timerOn ? "Turn off auto-rest for this lift" : "Turn on auto-rest for this lift",
+                      systemImage: timerOn ? "timer.circle" : "timer.circle.fill")
+            }
             .accessibilityIdentifier(AccessibilityID.restToggle)
-
-            Spacer(minLength: 4)
-
-            if showCountdown {
-                restControlChip("−15") {
-                    wvm.addRestTime(-15)
-                }
-                .accessibilityIdentifier(AccessibilityID.restMinus)
-                .accessibilityLabel("Subtract 15 seconds")
-
-                restControlChip("+15") {
-                    wvm.addRestTime(15)
-                }
-                .accessibilityIdentifier(AccessibilityID.restPlus)
-                .accessibilityLabel("Add 15 seconds")
-
-                restControlChip("Skip", muted: true) {
-                    wvm.skipRest()
-                }
-                .accessibilityIdentifier(AccessibilityID.restSkip)
-                .accessibilityLabel("Skip rest")
-            } else {
-                Button {
-                    wvm.startRest(exercise: exercise)
-                } label: {
-                    Text("Start")
-                        .font(.uplift.text(14, weight: .semibold))
-                        .foregroundStyle(Color.uplift.onAccent)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(Capsule().fill(Color.uplift.accent))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Start rest timer")
-                .accessibilityHint("Starts a \(timeString(from: Double(wvm.restSeconds(for: exercise)))) rest countdown")
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: timerOn ? "timer" : "timer.circle")
+                    .font(.system(size: 14, weight: .semibold))
+                Text(timerOn ? timeString(from: seconds) : "Off")
+                    .font(.uplift.mono(13, weight: .semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
             }
+            .foregroundStyle(timerOn ? Color.uplift.fg : Color.uplift.fgDim)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 14)
+            .background {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.uplift.surface1)
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.uplift.hairline, lineWidth: 1)
+            }
+        } primaryAction: {
+            wvm.startRest(exercise: exercise)
+        }
+        .fixedSize()
+        .accessibilityIdentifier(AccessibilityID.restStart)
+        .accessibilityLabel(timerOn
+            ? "Rest \(timeString(from: seconds)). Auto-rest on for this lift"
+            : "Rest. Auto-rest off for this lift")
+        .accessibilityHint("Starts a rest countdown. Press and hold to turn auto-rest on or off for this lift.")
+    }
+
+    /// While resting: the countdown with −15, +15 and Skip. None of these turn
+    /// auto-rest off for the lift.
+    private func restBar() -> some View {
+        let wvm = workoutVM
+        let _ = wvm.restTimerPreferenceEpoch
+        let timerOn = wvm.isRestTimerEnabled(for: exercise)
+        return HStack(spacing: 10) {
+            Image(systemName: "timer")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(Color.uplift.accent)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                if wvm.circuitBreak != nil {
+                    Text("Rest after round \(wvm.circuitBreak?.completedRound ?? 1)")
+                        .font(.uplift.text(10, weight: .semibold))
+                        .tracking(0.3)
+                        .textCase(.uppercase)
+                        .foregroundStyle(Color.uplift.fgMuted)
+                        .lineLimit(1)
+                }
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(timeString(from: max(0, wvm.restEndDate?.timeIntervalSince(context.date) ?? 0)))
+                        .font(.uplift.mono(22, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.uplift.fg)
+                        .contentTransition(.numericText())
+                }
+                .accessibilityLabel(restAccessibilityLabel(timerOn: timerOn))
+            }
+            Spacer(minLength: 4)
+            restControlChip("−15") {
+                wvm.addRestTime(-15)
+            }
+            .accessibilityIdentifier(AccessibilityID.restMinus)
+            .accessibilityLabel("Subtract 15 seconds")
+
+            restControlChip("+15") {
+                wvm.addRestTime(15)
+            }
+            .accessibilityIdentifier(AccessibilityID.restPlus)
+            .accessibilityLabel("Add 15 seconds")
+
+            restControlChip("Skip", muted: true) {
+                wvm.skipRest()
+            }
+            .accessibilityIdentifier(AccessibilityID.restSkip)
+            .accessibilityLabel("Skip rest")
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 12)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(showCountdown ? Color.uplift.accent.opacity(0.14) : Color.uplift.surface1)
+                .fill(Color.uplift.accent.opacity(0.14))
         }
         .overlay {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(
-                    showCountdown ? Color.uplift.accent.opacity(0.35) : Color.uplift.hairline,
-                    lineWidth: 1
-                )
+                .strokeBorder(Color.uplift.accent.opacity(0.35), lineWidth: 1)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(AccessibilityID.restBar)
         .padding(.horizontal, 16)
     }
 
@@ -1272,58 +1509,6 @@ struct FocusView: View {
         } else {
             workoutVM.startRestAfterSet(for: exercise)
         }
-    }
-
-    private var loadAndStackRow: some View {
-        HStack(spacing: 8) {
-            Menu {
-                ForEach(LoadMode.allCases, id: \.self) { mode in
-                    Button {
-                        exercise.loadMode = mode
-                        ModelSave.logged(workoutVM.modelContext, action: "FocusView")
-                    } label: {
-                        if exercise.loadMode == mode {
-                            Label(mode.menuLabel, systemImage: "checkmark")
-                        } else {
-                            Text(mode.menuLabel)
-                        }
-                    }
-                }
-            } label: {
-                Text(exercise.loadMode.pillLabel)
-                    .font(.uplift.text(12, weight: .semibold))
-                    .foregroundStyle(Color.uplift.fg)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(Color.uplift.surface1))
-            }
-            .accessibilityIdentifier(AccessibilityID.focusLoadMode)
-
-            Menu {
-                Section("Weight jumps on this machine") {
-                    ForEach(MachineSteps.options(for: MassUnitPreferences.unit), id: \.self) { step in
-                        Button(MachineSteps.optionLabel(step, unit: MassUnitPreferences.unit)) {
-                            chooseMachineStep(step)
-                        }
-                    }
-                }
-                Button("No machine steps") { chooseMachineStep(nil) }
-                Button("Forget learned steps") {
-                    workoutVM.clearLearnedStack(exercise: exercise)
-                    focusVM?.adoptMachineStep(machineStepForStepper)
-                }
-            } label: {
-                Text(machineStepsPillText)
-                    .font(.uplift.text(12, weight: .semibold))
-                    .foregroundStyle(Color.uplift.fgMuted)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Capsule().fill(Color.uplift.surface1))
-            }
-            .accessibilityIdentifier(AccessibilityID.stackOverride)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 16)
     }
 
     /// Reads the mutation epoch so the pill redraws as soon as a step is picked.
