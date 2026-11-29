@@ -21,11 +21,11 @@ struct RockCoachApp: App {
                         .modelContainer(container)
                         .environment(inbox)
                         .onOpenURL { inbox.receive($0) }
-                } else if let storeError {
+                } else if let storeMessage = storeError {
                     RockCoachLaunchPlaceholder(showsProgress: false)
                         .overlay(alignment: .bottom) {
                             VStack(spacing: 12) {
-                                Text(storeError)
+                                Text(storeMessage)
                                     .font(.footnote)
                                     .foregroundStyle(Color.coach.muted)
                                     .multilineTextAlignment(.center)
