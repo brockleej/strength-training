@@ -169,16 +169,13 @@ struct FocusView: View {
                 Spacer()
                 overflowMenu
             }
+
+            prBannerOverlay
         }
         focusFooter
         }
         .background(Color.uplift.bgElev)
         .navigationBarHidden(true)
-        .fullScreenCover(item: $workoutVM.pendingCelebration) { context in
-            PRCelebrationView(context: context) {
-                workoutVM.pendingCelebration = nil
-            }
-        }
         .onAppear {
             if focusVM == nil {
                 focusVM = makeFocusVM()
@@ -760,6 +757,24 @@ struct FocusView: View {
             .padding(.horizontal, 16)
         }
         .padding(.bottom, 12)
+    }
+
+    /// New-PR banner under the glass header. Hides itself after a few seconds.
+    @ViewBuilder
+    private var prBannerOverlay: some View {
+        if let celebration = workoutVM.pendingCelebration {
+            PRBanner(context: celebration) {
+                withAnimation(.easeOut(duration: 0.2)) { workoutVM.pendingCelebration = nil }
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 60)
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .task(id: celebration.id) {
+                try? await Task.sleep(for: .seconds(PRBannerCopy.visibleSeconds))
+                guard workoutVM.pendingCelebration?.id == celebration.id else { return }
+                withAnimation(.easeOut(duration: 0.2)) { workoutVM.pendingCelebration = nil }
+            }
+        }
     }
 
     /// Shown on the next lift after Done. "Edit sets" goes back to the finished lift,

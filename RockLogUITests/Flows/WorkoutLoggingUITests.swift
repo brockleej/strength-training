@@ -120,6 +120,25 @@ final class WorkoutLoggingUITests: RockLogUITestCase {
         XCTAssertTrue(lastTime.isHittable, "set 1 last-time control stays covered after scrolling")
     }
 
+    /// Nov 29: a PR shows a small banner on Focus instead of a full-screen
+    /// takeover. Focus stays usable underneath; the banner hides on tap.
+    func test_regression_prShowsBanner_notFullScreen() {
+        openLift("UI Bench Press")
+        let plus = waitFor(UITestID.stepperIncrease("Weight"))
+        for _ in 0..<4 { plus.tap() }   // synthetic best is 100 × 5
+        waitForLogSet().tap()
+
+        let banner = waitFor(UITestID.focusPRBanner, timeout: 6)
+        XCTAssertTrue(banner.label.hasPrefix("Personal record. UI Bench Press"), banner.label)
+        XCTAssertFalse(app.buttons["Continue workout"].exists, "No full-screen PR takeover")
+        XCTAssertTrue(element(UITestID.focusBack).isHittable, "Header stays usable under the banner")
+        XCTAssertTrue(element(UITestID.focusLogSet).exists, "Log set stays on screen")
+
+        banner.tap()
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element(UITestID.focusPRBanner))
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 3), .completed, "Tap hides the banner")
+    }
+
     private func openLift(_ name: String) {
         launch(preset: "typical", extra: [UITestID.diagControlArgument])
         selectPushIfNeeded()

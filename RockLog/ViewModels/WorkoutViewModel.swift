@@ -1,7 +1,7 @@
 import SwiftUI
 import SwiftData
 
-/// Everything PRCelebrationView renders. Value snapshot — safe across dismissal.
+/// Everything the PR banner on Focus shows. Value snapshot — safe across dismissal.
 struct PRCelebrationContext: Identifiable, Equatable {
     let id = UUID()
     let exerciseName: String
@@ -81,7 +81,7 @@ final class WorkoutViewModel {
     var selectedMode: TrainingMode = .highWeightLowReps
     var sessionPendingEffortRating: WorkoutSession?
     /// Set when a just-logged set breaks the exercise's all-time e1RM record —
-    /// FocusView presents PRCelebrationView from this.
+    /// FocusView shows the PR banner from this.
     var pendingCelebration: PRCelebrationContext?
     /// Re-fire guard: one celebration per exercise per session (spec §6.2).
     private var celebratedExerciseIDsThisSession: Set<UUID> = []

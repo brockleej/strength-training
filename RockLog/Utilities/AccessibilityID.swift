@@ -91,6 +91,7 @@ enum AccessibilityID {
     /// After Done: "Bench Press done · Edit sets" jumps back to that lift.
     static let focusReopenFinished = "focus.reopenFinished"
     static let focusReopenDismiss = "focus.reopenDismiss"
+    static let focusPRBanner = "focus.prBanner"
 
     static func focusSet(_ number: Int) -> String { "focus.set.\(number)" }
     static func diagBody(_ name: String) -> String { "diag.body.\(name)" }
