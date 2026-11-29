@@ -88,24 +88,6 @@ final class GymAccessLogicTests: XCTestCase {
         XCTAssertEqual(GymAppPreset.kisi.appStoreURL, store)
     }
 
-    func test_legacyBarcode_becomesTheDefaultGymOnce() {
-        let migrated = GymAccessCodec.migratingLegacy(
-            entries: [],
-            code: "12345",
-            label: "Synthetic Gym",
-            formatRaw: "qr"
-        )
-        XCTAssertEqual(migrated.count, 1)
-        XCTAssertEqual(migrated[0].name, "Synthetic Gym")
-        XCTAssertEqual(migrated[0].barcodePayload, "12345")
-        XCTAssertEqual(migrated[0].symbology, .qr)
-        XCTAssertTrue(migrated[0].isDefault)
-        XCTAssertEqual(
-            GymAccessCodec.migratingLegacy(entries: migrated, code: "999", label: "Other", formatRaw: "code128").count,
-            1
-        )
-    }
-
     private func place(_ name: String, lat: Double?, lon: Double?, isDefault: Bool) -> GymAccessEntry {
         GymAccessEntry(
             id: UUID(),

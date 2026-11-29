@@ -1,5 +1,5 @@
-//  Saved check-in places. Local defaults plus iCloud key-value, same as the
-//  old single membership barcode. Location is not stored here as a track;
+//  Saved check-in places. Local defaults plus iCloud key-value.
+//  Location is not stored here as a track;
 //  a caller passes one coordinate when it has one.
 
 import Foundation
@@ -33,19 +33,9 @@ final class GymAccessStore {
         let defaults = AppDefaults.local
         let kvs = AppDefaults.cloud
         let raw = kvs.string(forKey: Self.storageKey) ?? defaults.string(forKey: Self.storageKey)
-        let decoded = raw.flatMap { $0.data(using: .utf8) }.map { GymAccessCodec.decode($0) } ?? []
-        let legacy = GymMembershipStore.shared
-        entries = GymAccessCodec.migratingLegacy(
-            entries: decoded,
-            code: legacy.code,
-            label: legacy.label,
-            formatRaw: legacy.formatRaw
-        )
+        entries = raw.flatMap { $0.data(using: .utf8) }.map { GymAccessCodec.decode($0) } ?? []
         if let pin = defaults.string(forKey: Self.pinnedKey) {
             pinnedID = UUID(uuidString: pin)
-        }
-        if entries != decoded {
-            persist()
         }
     }
 

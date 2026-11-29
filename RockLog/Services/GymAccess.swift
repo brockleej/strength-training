@@ -205,34 +205,4 @@ nonisolated enum GymAccessCodec {
     static func encode(_ entries: [GymAccessEntry]) -> Data {
         (try? JSONEncoder().encode(entries)) ?? Data()
     }
-
-    /// The old single Settings barcode becomes the default place once.
-    static func migratingLegacy(
-        entries: [GymAccessEntry],
-        code: String,
-        label: String,
-        formatRaw: String
-    ) -> [GymAccessEntry] {
-        if !entries.isEmpty { return entries }
-        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return [] }
-        let symbology: BarcodeSymbology = formatRaw == "qr" ? .qr : .code128
-        let name = label.trimmingCharacters(in: .whitespacesAndNewlines)
-        return [
-            GymAccessEntry(
-                id: UUID(),
-                name: name.isEmpty ? "Gym membership" : name,
-                latitude: nil,
-                longitude: nil,
-                isDefault: true,
-                method: .barcode,
-                barcodePayload: trimmed,
-                symbology: symbology,
-                appPreset: .custom,
-                appOpenURL: "",
-                appStoreURL: "",
-                linkURL: ""
-            ),
-        ]
-    }
 }

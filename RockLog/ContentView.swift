@@ -153,7 +153,6 @@ struct ContentView: View {
             // does not ask to pick a split that already lives in KVS.
             SeedData.hydrateSplitPreferencesFromICloud()
             MassUnitPreferences.pullFromCloud()
-            GymMembershipStore.shared.hydrateFromICloud()
             BodyProfileStore.shared.hydrateFromICloud()
             showFirstUseSplitSetup = SeedData.needsFirstUseSplitSetup(context: modelContext)
 
