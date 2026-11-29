@@ -1327,7 +1327,7 @@ struct FocusView: View {
 
     /// Save the step, then move the weight on screen onto a real machine weight right away.
     private func chooseMachineStep(_ step: Double?) {
-        workoutVM.applyTypedStack(exercise: exercise, step: step, pins: [])
+        workoutVM.applyTypedStack(exercise: exercise, step: step)
         focusVM?.adoptMachineStep(machineStepForStepper)
         guard let focusVM, let stack = workoutVM.stackDefinition(for: exercise) else { return }
         let unit = MassUnitPreferences.unit

@@ -402,11 +402,12 @@ extension WorkoutViewModel {
         return (record, selection.usedHome && record != nil)
     }
 
-    func applyTypedStack(exercise: Exercise, step: Double?, pins: [Double]) {
+    /// Saves a typed step. There is no pin-list editor, so typed pins are
+    /// always empty. The `pins` field stays in the model and backups.
+    func applyTypedStack(exercise: Exercise, step: Double?) {
         let gymID = GymLibrary.activeID(in: modelContext)
         let profile = StackProfileStore.findOrCreate(gymID: gymID, exerciseID: exercise.id, in: modelContext)
-        let storedPins = FeatureFlags.pinListEditor ? pins : []
-        profile.applyTyped(step: step, pins: storedPins, unit: MassUnitPreferences.unit)
+        profile.applyTyped(step: step, pins: [], unit: MassUnitPreferences.unit)
         ModelSave.logged(modelContext, action: "WorkoutViewModel+SessionTools")
         setMutationEpoch &+= 1
     }

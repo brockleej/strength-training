@@ -646,17 +646,17 @@ final class StoredSetValueTests: RockLogStoreTestCase {
         let before = (set.weightLbs, set.enteredValue, set.enteredUnitRaw, set.reps)
         let vm = holdWorkoutViewModel(WorkoutViewModel(modelContext: context, healthKitService: HealthKitWorkoutService()))
 
-        vm.applyTypedStack(exercise: exercise, step: 10, pins: [])
+        vm.applyTypedStack(exercise: exercise, step: 10)
         if let stack = vm.stackDefinition(for: exercise) {
             _ = MachineSteps.snappedDisplay(set.displayValue(in: .pounds), unit: .pounds, stack: stack)
         }
         MassUnitPreferences.unit = .kilograms
-        vm.applyTypedStack(exercise: exercise, step: 5, pins: [])
+        vm.applyTypedStack(exercise: exercise, step: 5)
         if let stack = vm.stackDefinition(for: exercise) {
             _ = MachineSteps.snappedDisplay(set.displayValue(in: .kilograms), unit: .kilograms, stack: stack)
         }
         _ = MassUnit.kilograms.stepperSteps
-        vm.applyTypedStack(exercise: exercise, step: nil, pins: [])
+        vm.applyTypedStack(exercise: exercise, step: nil)
         MassUnitPreferences.unit = .pounds
 
         XCTAssertEqual(set.weightLbs, before.0)

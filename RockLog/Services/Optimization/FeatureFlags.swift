@@ -8,7 +8,4 @@ enum FeatureFlags {
     /// profile. Off means the app does not embed `RockLogWidget.appex` and
     /// does not start an activity, so that signature cannot block an upload.
     static var liveActivity: Bool { false }
-
-    /// Typing a machine's pin list is not finished. Step choices still work.
-    static var pinListEditor: Bool { false }
 }
