@@ -118,6 +118,45 @@ final class SpeedPassLogicTests: RockLogStoreTestCase {
         XCTAssertNil(StackProfileStore.resolved(exerciseID: lifts[4].id, in: context))
     }
 
+    // MARK: - History revision (when cached numbers may be stale)
+
+    func test_historyRevision_ignoresTheOpenWorkout_countsEverythingElse() throws {
+        let context = container.mainContext
+        let lift = Exercise.make(name: "Speed Rev Lift", dayType: .push, isCustom: true)
+        context.insert(lift)
+        let past = finishedSession(lift, daysAgo: 3, weight: 100, gym: nil, in: context)
+        let today = WorkoutSession(dayType: .push, date: Date())
+        context.insert(today)
+        try context.save()
+        let vm = holdWorkoutViewModel(WorkoutViewModel(modelContext: context, healthKitService: HealthKitWorkoutService()))
+        vm.activeSession = today
+        let revision = HistoryRevision.of(context)
+        XCTAssertTrue(HistoryRevision.of(context) === revision, "One counter per context")
+        let start = revision.value
+
+        vm.addSet(exercise: lift, weight: 95, reps: 5)
+        vm.addSet(exercise: lift, weight: 95, reps: 5)
+        try context.save()
+        XCTAssertEqual(revision.value, start, "Logging sets today leaves history numbers alone")
+
+        let oldSet = try XCTUnwrap(past.exerciseRecordsArray.first?.setsArray.first)
+        oldSet.weightLbs = 105
+        try context.save()
+        XCTAssertEqual(revision.value, start + 1, "Editing a past workout counts")
+
+        context.insert(BodyMetricEntry(kind: .weight, value: 190, date: Date(), note: ""))
+        try context.save()
+        XCTAssertEqual(revision.value, start + 2, "A weigh-in counts")
+
+        today.isCompleted = true
+        try context.save()
+        XCTAssertEqual(revision.value, start + 3, "Finishing the workout counts")
+
+        lift.name = "Speed Rev Lift Renamed"
+        try context.save()
+        XCTAssertEqual(revision.value, start + 4, "Editing the lift itself counts")
+    }
+
     // MARK: - Weigh-ins (fetched once per lift)
 
     func test_progression_usesTheWeighInFromEachWorkoutsDay() throws {
