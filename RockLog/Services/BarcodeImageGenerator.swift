@@ -7,6 +7,8 @@ import CoreImage
 import CoreImage.CIFilterBuiltins
 
 enum BarcodeImageGenerator {
+    nonisolated(unsafe) private static let sharedContext = CIContext()
+
     static func image(
         from string: String,
         symbology: BarcodeSymbology,
@@ -54,8 +56,9 @@ enum BarcodeImageGenerator {
         }
         guard let output = filter.outputImage else { return nil }
         let scaled = output.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-        let context = CIContext()
-        guard let cg = context.createCGImage(scaled, from: scaled.extent) else { return nil }
+        // One shared context: making a CIContext per call was the slow part
+        // of opening the gym pass (speed pass). CIContext is thread-safe.
+        guard let cg = sharedContext.createCGImage(scaled, from: scaled.extent) else { return nil }
         return UIImage(cgImage: cg)
     }
 

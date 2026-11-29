@@ -265,4 +265,17 @@ final class SpeedPassLogicTests: RockLogStoreTestCase {
         XCTAssertGreaterThanOrEqual(avg.weight, 195)
         XCTAssertLessThanOrEqual(avg.weight, 225)
     }
+
+    // MARK: - Gym pass barcode (shared Core Image context)
+
+    func test_barcode_sharedContextRendersRepeatably() throws {
+        for symbology in [BarcodeSymbology.qr, .code128, .pdf417, .aztec] {
+            let first = try XCTUnwrap(BarcodeImageGenerator.image(from: "RL-12345678", symbology: symbology), "\(symbology)")
+            let second = try XCTUnwrap(BarcodeImageGenerator.image(from: "RL-12345678", symbology: symbology))
+            XCTAssertEqual(first.size, second.size, "\(symbology)")
+            XCTAssertGreaterThan(first.size.width, 0)
+            XCTAssertEqual(first.pngData(), second.pngData(), "Same code, same picture (\(symbology))")
+        }
+        XCTAssertNil(BarcodeImageGenerator.image(from: "  ", symbology: .qr))
+    }
 }
