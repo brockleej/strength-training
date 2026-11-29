@@ -31,6 +31,18 @@ struct FocusView: View {
     /// Note field has the keyboard. Hide the log footer so Cancel/Save stay reachable.
     @State private var isNoteEditing = false
     @AppStorage(MassUnitPreferences.key) private var massUnitRaw = MassUnit.pounds.rawValue
+    /// One prior-session and machine-step lookup per change, not per read (speed pass).
+    @State private var lookups = FocusLookupCache()
+
+    private var cachedLookups: FocusLookupCache {
+        lookups.refreshIfNeeded(workoutVM: workoutVM, exercise: exercise)
+        return lookups
+    }
+
+    /// This lift's machine steps at the current gym (cached).
+    private var stack: StackDefinition? {
+        cachedLookups.stack
+    }
 
     private var loggedSets: [SetRecord] {
         let _ = workoutVM.setMutationEpoch
@@ -59,7 +71,7 @@ struct FocusView: View {
     /// Prior completed session for this lift (excludes the active session so
     /// History-edit mode doesn’t treat the workout you’re editing as “last time”).
     private var history: (record: ExerciseRecord?, usedHome: Bool) {
-        workoutVM.historyRecord(for: exercise, mode: workoutVM.selectedMode)
+        cachedLookups.history
     }
 
     private var lastCompletedRecord: ExerciseRecord? {
@@ -89,23 +101,7 @@ struct FocusView: View {
 
     /// Older sessions (excluding the most recent) for the collapsible History strip.
     private var historyEntries: [PrevSessionsStripData.Entry] {
-        let lastID = lastCompletedRecord?.id
-        let sessions = exercise.completedRecords(
-            mode: workoutVM.selectedMode,
-            excludingSessionID: workoutVM.activeSession?.id
-        )
-            .filter { $0.id != lastID }
-            .sorted { ($0.session?.date ?? .distantPast) < ($1.session?.date ?? .distantPast) }
-            .map { record in
-                PrevSessionsStripData.SessionSets(
-                    id: record.id,
-                    date: record.session?.date ?? .distantPast,
-                    sets: record.loggedSetsArray
-                        .sorted { $0.setNumber < $1.setNumber }
-                        .map { .init(weight: $0.weightLbs, reps: $0.reps) }
-                )
-            }
-        return PrevSessionsStripData.entries(from: sessions)
+        lookups.historyEntries(workoutVM: workoutVM, exercise: exercise)
     }
 
     var body: some View {
@@ -660,7 +656,7 @@ struct FocusView: View {
             if PlateLinePolicy.shows(
                 isAssisted: focusVM.isAssisted,
                 loadMode: exercise.loadMode,
-                stack: workoutVM.stackDefinition(for: exercise)
+                stack: stack
             ) {
                 let unit = MassUnitPreferences.unit
                 // focusVM.weight is already in the display unit.
@@ -1085,7 +1081,7 @@ struct FocusView: View {
             preferAssistance: preferAssist,
             bodyWeightLbs: body
         )
-        let stack = workoutVM.stackDefinition(for: exercise)
+        let stack = self.stack
         let asEntered: (Double) -> Double = { effective in
             guard preferAssist else { return effective }
             return LoadMath.entered(fromEffective: effective, mode: .assist, bodyWeight: body)
@@ -1332,19 +1328,19 @@ struct FocusView: View {
     /// Reads the mutation epoch so the pill redraws as soon as a step is picked.
     private var machineStepsPillText: String {
         _ = workoutVM.setMutationEpoch
-        return MachineSteps.pillLabel(for: workoutVM.stackDefinition(for: exercise))
+        return MachineSteps.pillLabel(for: stack)
     }
 
     /// This lift's machine step in the unit on screen, for the weight stepper's +/−.
     private var machineStepForStepper: Double? {
-        MachineSteps.stepperStep(for: workoutVM.stackDefinition(for: exercise), unit: MassUnitPreferences.unit)
+        MachineSteps.stepperStep(for: stack, unit: MassUnitPreferences.unit)
     }
 
     /// Save the step, then move the weight on screen onto a real machine weight right away.
     private func chooseMachineStep(_ step: Double?) {
         workoutVM.applyTypedStack(exercise: exercise, step: step)
         focusVM?.adoptMachineStep(machineStepForStepper)
-        guard let focusVM, let stack = workoutVM.stackDefinition(for: exercise) else { return }
+        guard let focusVM, let stack = self.stack else { return }
         let unit = MassUnitPreferences.unit
         let snapped = MachineSteps.snappedDisplay(focusVM.weight, unit: unit, stack: stack)
         if !MassMath.sameDisplayed(
@@ -1379,7 +1375,7 @@ struct FocusView: View {
         Group {
             if exercise.suggestWarmupRamp, loggedSets.isEmpty {
                 let working = MassMath.storedPounds(fromEntered: focusVM.offeredWeight, unit: MassUnitPreferences.unit)
-                let ramp = WarmupPolicy.ramp(workingWeight: working, stack: workoutVM.stackDefinition(for: exercise))
+                let ramp = WarmupPolicy.ramp(workingWeight: working, stack: stack)
                 if !ramp.isEmpty {
                     HStack(spacing: 8) {
                         ForEach(Array(ramp.enumerated()), id: \.offset) { _, step in

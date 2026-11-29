@@ -157,6 +157,45 @@ final class SpeedPassLogicTests: RockLogStoreTestCase {
         XCTAssertEqual(revision.value, start + 4, "Editing the lift itself counts")
     }
 
+    // MARK: - Focus lookup cache
+
+    func test_focusLookupCache_matchesDirectCalls_andRefreshesOnChange() throws {
+        let context = container.mainContext
+        let lift = Exercise.make(name: "Speed Cache Lift", dayType: .push, isCustom: true)
+        context.insert(lift)
+        let home = GymLibrary.ensureHome(in: context)
+        _ = finishedSession(lift, daysAgo: 4, weight: 90, gym: home.id, in: context)
+        _ = finishedSession(lift, daysAgo: 2, weight: 100, gym: home.id, in: context)
+        let today = WorkoutSession(dayType: .push, date: Date())
+        context.insert(today)
+        try context.save()
+        let vm = holdWorkoutViewModel(WorkoutViewModel(modelContext: context, healthKitService: HealthKitWorkoutService()))
+        vm.activeSession = today
+
+        let cache = FocusLookupCache()
+        cache.refreshIfNeeded(workoutVM: vm, exercise: lift)
+        let direct = vm.historyRecord(for: lift, mode: vm.selectedMode)
+        XCTAssertEqual(cache.history.record?.id, direct.record?.id)
+        XCTAssertEqual(cache.history.usedHome, direct.usedHome)
+        XCTAssertEqual(cache.stack, vm.stackDefinition(for: lift))
+        XCTAssertEqual(cache.historyEntries(workoutVM: vm, exercise: lift).count, 1, "One older session besides the last")
+        XCTAssertEqual(cache.computeCount, 1)
+
+        cache.refreshIfNeeded(workoutVM: vm, exercise: lift)
+        _ = cache.historyEntries(workoutVM: vm, exercise: lift)
+        XCTAssertEqual(cache.computeCount, 1, "Repeat reads reuse the answer")
+
+        vm.applyTypedStack(exercise: lift, step: 10)     // bumps the set epoch
+        cache.refreshIfNeeded(workoutVM: vm, exercise: lift)
+        XCTAssertEqual(cache.computeCount, 2)
+        XCTAssertEqual(cache.stack?.step, 10, "A new machine step shows right away")
+
+        vm.selectedMode = .lowWeightHighReps
+        cache.refreshIfNeeded(workoutVM: vm, exercise: lift)
+        XCTAssertEqual(cache.computeCount, 3)
+        XCTAssertNil(cache.history.record, "No Endurance history")
+    }
+
     // MARK: - Weigh-ins (fetched once per lift)
 
     func test_progression_usesTheWeighInFromEachWorkoutsDay() throws {
