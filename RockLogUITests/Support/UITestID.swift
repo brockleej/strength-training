@@ -35,6 +35,7 @@ enum UITestID {
     static func gymAccessRow(_ name: String) -> String { "gymAccess.row.\(name)" }
     static let gymAccessName = "gymAccess.name"
     static let gymAccessSave = "gymAccess.save"
+    static let gymAccessNameHint = "gymAccess.nameHint"
     static let gymAccessBarcode = "gymAccess.barcode"
     static let gymPassClose = "gymPass.close"
     static let gymPassCode = "gymPass.code"

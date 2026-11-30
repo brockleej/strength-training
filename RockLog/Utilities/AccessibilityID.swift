@@ -28,6 +28,7 @@ enum AccessibilityID {
     static let gymAccessAdd = "gymAccess.add"
     static let gymAccessName = "gymAccess.name"
     static let gymAccessSave = "gymAccess.save"
+    static let gymAccessNameHint = "gymAccess.nameHint"
     static let gymAccessDefault = "gymAccess.default"
     static let gymAccessUseLocation = "gymAccess.useLocation"
     static let gymAccessPickMap = "gymAccess.pickMap"

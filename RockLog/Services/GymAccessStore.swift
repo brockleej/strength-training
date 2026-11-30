@@ -16,8 +16,6 @@ final class GymAccessStore {
     /// Long-press choice. A later nearby fix replaces it.
     var pinnedID: UUID?
 
-    private var isApplying = false
-
     private init() {
         load()
     }
@@ -28,15 +26,17 @@ final class GymAccessStore {
     }
 
     func load() {
-        isApplying = true
-        defer { isApplying = false }
         let defaults = AppDefaults.local
         let kvs = AppDefaults.cloud
-        let raw = kvs.string(forKey: Self.storageKey) ?? defaults.string(forKey: Self.storageKey)
-        entries = raw.flatMap { $0.data(using: .utf8) }.map { GymAccessCodec.decode($0) } ?? []
+        let decoded = GymAccessCodec.loadEntries(
+            cloud: kvs.string(forKey: Self.storageKey),
+            local: defaults.string(forKey: Self.storageKey)
+        )
+        entries = GymAccessLegacy.migrate(decoded, local: defaults, cloud: kvs)
         if let pin = defaults.string(forKey: Self.pinnedKey) {
             pinnedID = UUID(uuidString: pin)
         }
+        if entries != decoded { persist() }
     }
 
     func select(at location: GeoPoint?) -> GymAccessEntry? {
@@ -100,7 +100,6 @@ final class GymAccessStore {
     }
 
     private func persist() {
-        guard !isApplying else { return }
         let data = GymAccessCodec.encode(entries)
         let json = String(data: data, encoding: .utf8) ?? "[]"
         AppDefaults.local.set(json, forKey: Self.storageKey)

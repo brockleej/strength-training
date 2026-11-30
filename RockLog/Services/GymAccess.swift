@@ -206,3 +206,85 @@ nonisolated enum GymAccessCodec {
         (try? JSONEncoder().encode(entries)) ?? Data()
     }
 }
+
+/// The pre-1.1 single Settings barcode (keys `gymMembership*`). 1.2.3 dropped
+/// the copy into Gym Access; this brings it back as a read-only merge. It never
+/// writes or removes the old keys, and a code already in the list is not added twice.
+nonisolated enum GymAccessLegacy {
+    static let codeKey = "gymMembershipCode"
+    static let labelKey = "gymMembershipLabel"
+    static let formatKey = "gymMembershipFormat"
+    /// Set once the old code has been found in, or added to, the list.
+    static let mergedKey = "gymAccessLegacyMerged"
+
+    struct Pass: Equatable, Sendable {
+        var code: String
+        var label: String
+        var formatRaw: String
+    }
+
+    /// iCloud first, then this phone, like the old store. Nil when there is no code.
+    static func read(local: UserDefaults, cloud: any CloudKeyValueStoring) -> Pass? {
+        func pick(_ key: String) -> String {
+            for value in [cloud.string(forKey: key), local.string(forKey: key)] {
+                if let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return value }
+            }
+            return ""
+        }
+        let code = pick(codeKey).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !code.isEmpty else { return nil }
+        return Pass(code: code, label: pick(labelKey), formatRaw: pick(formatKey))
+    }
+
+    static func merging(_ entries: [GymAccessEntry], pass: Pass) -> [GymAccessEntry] {
+        let code = pass.code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !code.isEmpty else { return entries }
+        let present = entries.contains {
+            $0.method == .barcode && $0.barcodePayload.trimmingCharacters(in: .whitespacesAndNewlines) == code
+        }
+        if present { return entries }
+        let name = pass.label.trimmingCharacters(in: .whitespacesAndNewlines)
+        return entries + [
+            GymAccessEntry(
+                id: UUID(),
+                name: name.isEmpty ? "Gym membership" : name,
+                latitude: nil,
+                longitude: nil,
+                isDefault: !entries.contains(where: \.isDefault),
+                method: .barcode,
+                barcodePayload: code,
+                symbology: pass.formatRaw == "qr" ? .qr : .code128,
+                appPreset: .custom,
+                appOpenURL: "",
+                appStoreURL: "",
+                linkURL: ""
+            ),
+        ]
+    }
+
+    /// One pass per phone: after the old code is in the list (added or already
+    /// there) this stops, so deleting that gym later sticks. No old code: no-op,
+    /// and it looks again next launch in case iCloud delivers it late.
+    static func migrate(
+        _ entries: [GymAccessEntry],
+        local: UserDefaults,
+        cloud: any CloudKeyValueStoring
+    ) -> [GymAccessEntry] {
+        guard !local.bool(forKey: mergedKey), let pass = read(local: local, cloud: cloud) else { return entries }
+        local.set(true, forKey: mergedKey)
+        return merging(entries, pass: pass)
+    }
+}
+
+extension GymAccessCodec {
+    /// The saved list from iCloud, or this phone's copy when iCloud has none
+    /// or an empty list (iCloud off, signed out, or not synced yet).
+    static func loadEntries(cloud: String?, local: String?) -> [GymAccessEntry] {
+        for raw in [cloud, local] {
+            guard let data = raw?.data(using: .utf8) else { continue }
+            let decoded = decode(data)
+            if !decoded.isEmpty { return decoded }
+        }
+        return []
+    }
+}

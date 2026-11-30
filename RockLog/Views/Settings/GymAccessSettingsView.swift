@@ -101,12 +101,16 @@ private struct GymAccessEditor: View {
     var onSave: (GymAccessEntry) -> Void
     @State private var showMap = false
     @State private var showScanner = false
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             Form {
                 Section {
                     TextField("Name", text: $entry.name)
+                        .focused($nameFocused)
+                        .id(Self.nameRow)
                         .accessibilityIdentifier(AccessibilityID.gymAccessName)
                     Toggle("Default gym", isOn: $entry.isDefault)
                         .accessibilityIdentifier(AccessibilityID.gymAccessDefault)
@@ -146,6 +150,27 @@ private struct GymAccessEditor: View {
                 .listRowBackground(Color.uplift.surface1)
 
                 methodFields
+
+                // Save sits up top and the name field scrolls away while you
+                // fill in a code, so say here why Save is grey; tap jumps to Name.
+                if needsName {
+                    Section {
+                        Button {
+                            withAnimation { proxy.scrollTo(Self.nameRow, anchor: .top) }
+                            // Focus once the row is back on screen.
+                            Task {
+                                try? await Task.sleep(for: .milliseconds(350))
+                                nameFocused = true
+                            }
+                        } label: {
+                            Label("Add a name to save", systemImage: "pencil")
+                                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                        .accessibilityIdentifier(AccessibilityID.gymAccessNameHint)
+                    }
+                    .listRowBackground(Color.uplift.surface1)
+                }
+            }
             }
             .scrollContentBackground(.hidden)
             .background(Color.uplift.bgElev)
@@ -160,7 +185,7 @@ private struct GymAccessEditor: View {
                         onSave(entry)
                         dismiss()
                     }
-                    .disabled(entry.trimmedName.isEmpty)
+                    .disabled(needsName)
                     .accessibilityIdentifier(AccessibilityID.gymAccessSave)
                 }
             }
@@ -175,6 +200,9 @@ private struct GymAccessEditor: View {
             }
         }
     }
+
+    private static let nameRow = "gymAccess.nameRow"
+    private var needsName: Bool { entry.trimmedName.isEmpty }
 
     @ViewBuilder
     private var methodFields: some View {
