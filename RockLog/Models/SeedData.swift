@@ -1048,7 +1048,14 @@ struct SeedData {
         let all = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
         guard !all.isEmpty else { return false }
         var changed = false
-        for (dayName, starterNames) in starterDayPlans {
+        let preset = preferredPreset()
+        var dayNames = Set(starterDayPlans.keys)
+        if let overrides = preset?.starterDayPlanOverrides {
+            dayNames.formUnion(overrides.keys)
+        }
+
+        for dayName in dayNames {
+            guard let starterNames = starterPlan(forDay: dayName, preset: preset) else { continue }
             let day = DayType(rawValue: dayName)
             let starterSet = Set(starterNames.map { $0.lowercased() })
             let onDay = all.filter { $0.belongs(to: day) }
@@ -1065,6 +1072,19 @@ struct SeedData {
             ModelSave.logged(context, action: "SeedData")
         }
         return changed
+    }
+
+    /// Current first-run / Settings preset, if one has been saved.
+    static func preferredPreset() -> SplitPreset? {
+        SplitPreset(rawValue: AppDefaults.local.string(forKey: preferredSplitPresetKey) ?? "")
+    }
+
+    /// Starter lifts for a day, using a preset override when it has one.
+    static func starterPlan(forDay dayName: String, preset: SplitPreset? = nil) -> [String]? {
+        if let override = preset?.starterDayPlanOverrides[dayName] {
+            return override
+        }
+        return starterDayPlans[dayName]
     }
 
     /// Pin 3–5 starter lifts onto each active split day.
@@ -1090,7 +1110,7 @@ struct SeedData {
             let alreadyOnDay = all.filter { $0.belongs(to: day) }
             if onlyIfDayEmpty, !alreadyOnDay.isEmpty { continue }
 
-            guard let plan = starterDayPlans[dayName], !plan.isEmpty else { continue }
+            guard let plan = starterPlan(forDay: dayName, preset: preferredPreset()), !plan.isEmpty else { continue }
 
             // Place starters at the start of the day list.
             for (index, exerciseName) in plan.enumerated() {
