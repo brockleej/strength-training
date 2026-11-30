@@ -11,6 +11,7 @@ struct HistoryListView: View {
 
     @State private var viewModel: HistoryViewModel?
     @State private var showCoachPicker = false
+    @State private var exportError: String?
     @AppStorage(CoachAthletePreferences.enabledKey)
     private var coachFeaturesEnabled = false
 
@@ -25,6 +26,18 @@ struct HistoryListView: View {
             }
             .navigationTitle("History")
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("All history") { exportHistory(onlyNew: false) }
+                            .accessibilityIdentifier(AccessibilityID.historyExportAll)
+                        Button("New since last export") { exportHistory(onlyNew: true) }
+                            .accessibilityIdentifier(AccessibilityID.historyExportNew)
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .accessibilityLabel("Export history")
+                    .accessibilityIdentifier(AccessibilityID.historyExport)
+                }
                 if coachFeaturesEnabled {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
@@ -39,6 +52,11 @@ struct HistoryListView: View {
             .navigationDestination(for: WorkoutSession.self) { session in
                 SessionDetailView(session: session, workoutVM: workoutVM)
             }
+            .alert("Export", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(exportError ?? "")
+            }
             .sheet(isPresented: $showCoachPicker) {
                 NavigationStack {
                     CoachWorkoutPickerView()
@@ -49,6 +67,15 @@ struct HistoryListView: View {
             if viewModel == nil {
                 viewModel = HistoryViewModel(modelContext: modelContext)
             }
+        }
+    }
+
+    private func exportHistory(onlyNew: Bool) {
+        do {
+            let package = try CoachExportService.writeHistoryPackage(from: sessions, onlyNew: onlyNew)
+            CoachExportService.present(package, ledgerKey: CoachShareLedger.historyIDsKey)
+        } catch {
+            exportError = error.localizedDescription
         }
     }
 }

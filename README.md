@@ -102,7 +102,7 @@ Layered on the foundation above for a more freeform, physique-aware gym log:
 ### Planned training and the coach app
 - **Planned workouts** — a next-up list on Today (file order). Focus shows last time, the plan, and this session.
 - **Import training split** and one **Instructions for AI** file (program and split).
-- **Export planned workouts** (Programs): the newest plan as a `.rocklogprogram` file (v1, with `weightIncrementLbs`).
+- **History → Export**: all history or only workouts not exported yet, as a `.rocklogcoach` file (`rocklog.coach.batch` v1).
 - **RockCoach** companion in this repo (local builds, not TestFlight): send this workout, last week, a chosen list, or unsent workouts.
 
 ### Brand, design, ops

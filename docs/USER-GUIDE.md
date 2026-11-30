@@ -190,6 +190,7 @@ Finished workouts only. Incomplete / cancelled sessions do not appear.
 
 - Month groups, filter chips, and a small all-time strip.
 - Each row: day, date, volume, sets, PR badges.
+- **Export** (share icon, top right): **All history** or **New since last export**. Writes the RockCoach file (`.rocklogcoach`, `rocklog.coach.batch` v1; one workout is `rocklog.coach.session` v1) with every logged set: weight, reps, warm-up, sides, assist, time, lift and workout notes, and effort. “New since last export” counts a workout as exported only after the share finishes. Not a backup — use Settings → Backup to save or move your log.
 
 **Open a session**
 - Lifts and sets, comparison to similar days, Apple Health stats if you saved them.
@@ -283,7 +284,6 @@ A planned-workout file (`.rocklogprogram` or a JSON whose format is `rocklog.pro
 - The file is a queue — missed gym days stay next up. **Start this block today** is optional (slides every date); you do not need it for rolling-on-train.
 - **Settings → Import training split** uses the same kind of file with a split format. It replaces days and lifts. It does not add a planned list. If a plan is still waiting, choose **Keep remaining planned workouts** or **Remove leftover plan**. History stays.
 - **Settings → Instructions for AI** shares one file you can hand to a chatbot if you want it to write a plan or a split. You do not need it to train.
-- **Workout → Programs → Export planned workouts** shares your newest plan as a `.rocklogprogram` file (rocklog.program v1, with each lift's machine step as `weightIncrementLbs`). Planned targets only, no logged sets. Send it to whoever writes your next block; Add planned workouts reads it back.
 - **Settings → Remove unused planned workouts** deletes planned days you have not started. Finished workouts stay in History.
 - **Settings → Add planned workouts** again: **Add** keeps leftover planned days. **Replace unused plan** swaps them. History stays.
 - Today shows **Next up: Lower** (or whatever is first unused). Start that day to load those ramps and work sets — not every lift on the day plan. Two Lowers in one week can be different (deadlift first, Romanian later).

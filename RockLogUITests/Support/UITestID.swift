@@ -26,7 +26,6 @@ enum UITestID {
     static let activeWorkoutBar = "workout.activeBar"
     static let screenClose = "screen.close"
     static let programsSchedule = "programs.schedule"
-    static let programsExport = "programs.export"
     static let settingsWorkoutDefaults = "settings.workoutDefaults"
     static let settingsGyms = "settings.gyms"
     static let settingsDataBackup = "settings.dataBackup"
@@ -147,6 +146,9 @@ enum UITestID {
     static let splitDelete = "split.delete"
 
     static let historyEmpty = "history.empty"
+    static let historyExport = "history.export"
+    static let historyExportAll = "history.export.all"
+    static let historyExportNew = "history.export.new"
 
     static func plannedRow(_ day: String) -> String { "planned.row.\(day)" }
     static let plannedPreviewStart = "planned.preview.start"

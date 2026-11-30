@@ -23,7 +23,6 @@ enum AccessibilityID {
     static let programsSchedule = "programs.schedule"
     static let programsInstructions = "programs.instructions"
     static let programsClearPlanned = "programs.clearPlanned"
-    static let programsExport = "programs.export"
     static func programsDay(_ name: String) -> String { "programs.day.\(name)" }
     static let settingsGymAccess = "settings.gymAccess"
     static let gymAccessAdd = "gymAccess.add"
@@ -157,6 +156,9 @@ enum AccessibilityID {
     static let splitDelete = "split.delete"
 
     static let historyEmpty = "history.empty"
+    static let historyExport = "history.export"
+    static let historyExportAll = "history.export.all"
+    static let historyExportNew = "history.export.new"
 
     static func plannedRow(_ day: String) -> String { "planned.row.\(day)" }
     static let plannedPreviewStart = "planned.preview.start"
