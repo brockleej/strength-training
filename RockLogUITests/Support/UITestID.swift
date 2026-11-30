@@ -26,7 +26,6 @@ enum UITestID {
     static let activeWorkoutBar = "workout.activeBar"
     static let screenClose = "screen.close"
     static let programsSchedule = "programs.schedule"
-    static let programsExport = "programs.export"
     static let settingsWorkoutDefaults = "settings.workoutDefaults"
     static let settingsGyms = "settings.gyms"
     static let settingsDataBackup = "settings.dataBackup"
