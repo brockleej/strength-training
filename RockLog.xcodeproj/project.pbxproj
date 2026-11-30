@@ -75,6 +75,7 @@
 		C4D4A0015A1DE70DE7E7E002 /* SetRowColumnLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D4A0015A1DE70DE7E7E001 /* SetRowColumnLayoutTests.swift */; };
 		G4A1C0015A1DE70DE7E7E002 /* GymAccessLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = G4A1C0015A1DE70DE7E7E001 /* GymAccessLogicTests.swift */; };
 		C4D4A0015A1DE70DE7E7E004 /* DayTypeRegistryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D4A0015A1DE70DE7E7E003 /* DayTypeRegistryTests.swift */; };
+		S7P0A0015A1DE70DE7E7E002 /* SplitPresetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = S7P0A0015A1DE70DE7E7E001 /* SplitPresetTests.swift */; };
 		C3B0A0003C0B000000000002 /* InMemoryRockLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3B0A0003C0B000000000001 /* InMemoryRockLogStore.swift */; };
 		RLDIAG0000000000000002 /* RockLogTestObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = RLDIAG0000000000000001 /* RockLogTestObservation.swift */; };
 		C3B0A0013C0B000000000002 /* PlannedBlockQueueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3B0A0013C0B000000000001 /* PlannedBlockQueueTests.swift */; };
@@ -208,6 +209,7 @@
 		C4D4A0015A1DE70DE7E7E001 /* SetRowColumnLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetRowColumnLayoutTests.swift; sourceTree = "<group>"; };
 		G4A1C0015A1DE70DE7E7E001 /* GymAccessLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymAccessLogicTests.swift; sourceTree = "<group>"; };
 		C4D4A0015A1DE70DE7E7E003 /* DayTypeRegistryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayTypeRegistryTests.swift; sourceTree = "<group>"; };
+		S7P0A0015A1DE70DE7E7E001 /* SplitPresetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplitPresetTests.swift; sourceTree = "<group>"; };
 		C3B0A0003C0B000000000001 /* InMemoryRockLogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InMemoryRockLogStore.swift; sourceTree = "<group>"; };
 		RLDIAG0000000000000001 /* RockLogTestObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RockLogTestObservation.swift; sourceTree = "<group>"; };
 		C3B0A0013C0B000000000001 /* PlannedBlockQueueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannedBlockQueueTests.swift; sourceTree = "<group>"; };
@@ -485,6 +487,7 @@
 				C4D4A0015A1DE70DE7E7E001 /* SetRowColumnLayoutTests.swift */,
 				G4A1C0015A1DE70DE7E7E001 /* GymAccessLogicTests.swift */,
 				C4D4A0015A1DE70DE7E7E003 /* DayTypeRegistryTests.swift */,
+				S7P0A0015A1DE70DE7E7E001 /* SplitPresetTests.swift */,
 				C3B0A0003C0B000000000001 /* InMemoryRockLogStore.swift */,
 				RLDIAG0000000000000001 /* RockLogTestObservation.swift */,
 				C3B0A0013C0B000000000001 /* PlannedBlockQueueTests.swift */,
@@ -969,6 +972,7 @@
 				C4D4A0015A1DE70DE7E7E002 /* SetRowColumnLayoutTests.swift in Sources */,
 				G4A1C0015A1DE70DE7E7E002 /* GymAccessLogicTests.swift in Sources */,
 				C4D4A0015A1DE70DE7E7E004 /* DayTypeRegistryTests.swift in Sources */,
+				S7P0A0015A1DE70DE7E7E002 /* SplitPresetTests.swift in Sources */,
 				C3B0A0003C0B000000000002 /* InMemoryRockLogStore.swift in Sources */,
 				RLDIAG0000000000000002 /* RockLogTestObservation.swift in Sources */,
 				C3B0A0013C0B000000000002 /* PlannedBlockQueueTests.swift in Sources */,

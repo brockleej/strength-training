@@ -248,8 +248,31 @@ enum SplitPreset: String, CaseIterable, Identifiable {
     case pushPullLegs = "Push / Pull / Legs"
     case pplPosterior = "PPL + Posterior"
     case upperLower = "Upper / Lower"
+    case deskReset = "Desk Reset"
 
     var id: String { rawValue }
+
+    /// Who this split is for. Approved copy — edit only in this switch.
+    var bestFor: String {
+        switch self {
+        case .broSplit: "Best for gym regulars who want bigger arms"
+        case .pushPullLegs: "Best for building muscle all over"
+        case .pplPosterior: "Best for athletes and runners"
+        case .upperLower: "Best for beginners and busy schedules"
+        case .deskReset: "Best for office workers"
+        }
+    }
+
+    /// Short line under `bestFor`. Approved copy — edit only in this switch.
+    var summary: String {
+        switch self {
+        case .broSplit: "Simple 3-day rotation with extra arm work"
+        case .pushPullLegs: "Balanced growth, flexible 3\u{2013}6 days a week"
+        case .pplPosterior: "Extra glute and hamstring power"
+        case .upperLower: "Hits everything twice a week"
+        case .deskReset: "Balanced strength with extra back, glute and hip work"
+        }
+    }
 
     var detail: String {
         switch self {
@@ -257,6 +280,40 @@ enum SplitPreset: String, CaseIterable, Identifiable {
         case .pushPullLegs: "Push, Pull, Legs"
         case .pplPosterior: "Push, Pull, Legs, Posterior Chain"
         case .upperLower: "Upper, Lower, Full Body"
+        case .deskReset: "Lower, Upper, Full Body"
+        }
+    }
+
+    /// Per-preset starter lifts when a shared day name would otherwise reuse
+    /// another preset's template. Desk Reset keeps Lower / Upper / Full Body
+    /// names (DayType switch, backup, and import stay unchanged) but pins its
+    /// own Upper and Full Body lifts.
+    var starterDayPlanOverrides: [String: [String]] {
+        switch self {
+        case .deskReset:
+            return [
+                "Lower": [
+                    "Goblet Squat",
+                    "Romanian Deadlift",
+                    "Leg Press",
+                    "Standing Calf Raise",
+                ],
+                "Upper": [
+                    "Dumbbell Bench Press",
+                    "Lat Pulldown",
+                    "Seated Cable Row",
+                    "Face Pull",
+                    "Overhead Press",
+                ],
+                "Full Body": [
+                    "Hip Thrust",
+                    "Dumbbell Bench Press",
+                    "Seated Cable Row",
+                    "Back Extension",
+                ],
+            ]
+        default:
+            return [:]
         }
     }
 
@@ -299,6 +356,12 @@ enum SplitPreset: String, CaseIterable, Identifiable {
             return [
                 DayTypePalette.knownDefaults["Upper"]!,
                 DayTypePalette.knownDefaults["Lower"]!,
+                DayTypePalette.knownDefaults["Full Body"]!,
+            ]
+        case .deskReset:
+            return [
+                DayTypePalette.knownDefaults["Lower"]!,
+                DayTypePalette.knownDefaults["Upper"]!,
                 DayTypePalette.knownDefaults["Full Body"]!,
             ]
         }

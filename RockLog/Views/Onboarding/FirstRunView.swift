@@ -106,7 +106,8 @@ struct FirstRunView: View {
                     ForEach(SplitPreset.allCases) { preset in
                         setupChoice(
                             title: preset.rawValue,
-                            detail: preset.detail,
+                            detail: preset.bestFor,
+                            summary: preset.summary,
                             selected: selectedPreset == preset,
                             identifier: AccessibilityID.firstRunChoice(preset.rawValue)
                         ) {
@@ -335,6 +336,7 @@ struct FirstRunView: View {
     private func setupChoice(
         title: String,
         detail: String,
+        summary: String? = nil,
         selected: Bool,
         identifier: String,
         action: @escaping () -> Void
@@ -350,6 +352,13 @@ struct FirstRunView: View {
                         .foregroundStyle(Color.uplift.fgMuted)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let summary {
+                        Text(summary)
+                            .font(.uplift.text(13, weight: .medium))
+                            .foregroundStyle(Color.uplift.fgMuted)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 8)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
