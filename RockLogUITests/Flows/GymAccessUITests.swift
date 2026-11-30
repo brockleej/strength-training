@@ -37,4 +37,30 @@ final class GymAccessUITests: RockLogUITestCase {
         XCTAssertTrue(shown.label.contains("12345"))
         waitFor(UITestID.gymPassClose).tap()
     }
+
+    /// 1.2.3 report: Save looked dead with a code typed and the name scrolled away.
+    func test_newBarcodeGym_saveWaitsForName_andSaysSo() {
+        launch(preset: "typical")
+        tapTab("Settings")
+        scrollUntilHittable(element(UITestID.settingsGyms))
+        element(UITestID.settingsGyms).tap()
+        scrollUntilHittable(element(UITestID.settingsGymAccess))
+        element(UITestID.settingsGymAccess).tap()
+        let add = element(UITestID.gymAccessAdd)
+        scrollUntilHittable(add)
+        add.tap()
+        let code = waitFor(UITestID.gymAccessBarcode)
+        code.tap()
+        code.typeText("Z98 765")
+        let save = waitFor(UITestID.gymAccessSave)
+        XCTAssertFalse(save.isEnabled, "Save needs a name")
+        XCTAssertTrue(element(UITestID.gymAccessNameHint).waitForExistence(timeout: 4), "Hint explains the grey Save")
+        let name = waitFor(UITestID.gymAccessName)
+        name.tap()
+        name.typeText("Hint Gym")
+        XCTAssertTrue(save.isEnabled)
+        XCTAssertFalse(element(UITestID.gymAccessNameHint).exists)
+        save.tap()
+        XCTAssertTrue(element(UITestID.gymAccessRow("Hint Gym")).waitForExistence(timeout: 4))
+    }
 }

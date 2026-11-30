@@ -146,6 +146,12 @@ private struct GymAccessEditor: View {
                 .listRowBackground(Color.uplift.surface1)
 
                 methodFields
+
+                // Save sits up top and the name field scrolls away while you
+                // fill in a code, so say here why Save is grey.
+                if needsName {
+                    Section { } footer: { nameHint }
+                }
             }
             .scrollContentBackground(.hidden)
             .background(Color.uplift.bgElev)
@@ -160,7 +166,7 @@ private struct GymAccessEditor: View {
                         onSave(entry)
                         dismiss()
                     }
-                    .disabled(entry.trimmedName.isEmpty)
+                    .disabled(needsName)
                     .accessibilityIdentifier(AccessibilityID.gymAccessSave)
                 }
             }
@@ -174,6 +180,14 @@ private struct GymAccessEditor: View {
                 }
             }
         }
+    }
+
+    private var needsName: Bool { entry.trimmedName.isEmpty }
+
+    private var nameHint: some View {
+        Text("Add a name at the top to save.")
+            .foregroundStyle(Color.uplift.accent)
+            .accessibilityIdentifier(AccessibilityID.gymAccessNameHint)
     }
 
     @ViewBuilder
