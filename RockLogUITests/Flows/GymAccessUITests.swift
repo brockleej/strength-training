@@ -55,8 +55,15 @@ final class GymAccessUITests: RockLogUITestCase {
         let save = waitFor(UITestID.gymAccessSave)
         XCTAssertFalse(save.isEnabled, "Save needs a name")
         XCTAssertTrue(element(UITestID.gymAccessNameHint).waitForExistence(timeout: 4), "Hint explains the grey Save")
-        let name = waitFor(UITestID.gymAccessName)
+        // Typing the code scrolls the form; on SE the name row leaves the screen
+        // (that is what Lee saw). Scroll back up without dismissing the sheet.
+        let name = element(UITestID.gymAccessName)
+        for _ in 0..<4 where !(name.exists && name.isHittable && name.frame.minY > save.frame.maxY) {
+            code.swipeDown(velocity: .slow)
+        }
+        XCTAssertTrue(save.exists, "The sheet should still be open")
         name.tap()
+        if (name.value(forKey: "hasKeyboardFocus") as? Bool) != true { name.tap() }
         name.typeText("Hint Gym")
         XCTAssertTrue(save.isEnabled)
         XCTAssertFalse(element(UITestID.gymAccessNameHint).exists)
