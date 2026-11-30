@@ -15,6 +15,11 @@ final class HistoryExportUITests: RockLogUITestCase {
 
     func test_historyExport_withNoHistory_saysSo() {
         launch(preset: "empty")
+        element(UITestID.firstRunChoice("Push / Pull / Legs")).tap()   // same first run as FirstLaunchUITests
+        waitFor(UITestID.firstRunContinue).tap()
+        waitFor(UITestID.firstRunLeaveEmpty).tap()
+        waitFor(UITestID.firstRunContinue).tap()
+        waitFor(UITestID.firstRunSkip).tap()
         tapTab("History")
         waitFor(UITestID.historyExport).tap()
         tapMenuItem(identifier: UITestID.historyExportNew, label: "New since last export")
