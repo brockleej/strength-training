@@ -36,9 +36,60 @@ enum HapticService {
 
     // MARK: - Custom Pattern (Workout Completed)
 
-    /// Pocket-strength buzz at the end of a rest. Same three taps as a finished workout.
+    /// Pocket-strength buzz at the end of a rest (Lee t365u): three full-strength
+    /// sharp taps, then a short full-strength buzz, so it reads as "rest is over"
+    /// and not as a logged set.
     static func restFinished() {
-        workoutCompleted()
+        play(restFinishedEvents, fallback: { fallbackWorkoutCompleted() })
+    }
+
+    static let restFinishedEvents: [CHHapticEvent] = [
+        transient(intensity: 1.0, sharpness: 1.0, at: 0),
+        transient(intensity: 1.0, sharpness: 1.0, at: 0.14),
+        transient(intensity: 1.0, sharpness: 1.0, at: 0.28),
+        CHHapticEvent(
+            eventType: .hapticContinuous,
+            parameters: [
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: 1.0),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.6),
+            ],
+            relativeTime: 0.42,
+            duration: 0.35
+        ),
+    ]
+
+    private static func transient(intensity: Float, sharpness: Float, at time: TimeInterval) -> CHHapticEvent {
+        CHHapticEvent(
+            eventType: .hapticTransient,
+            parameters: [
+                CHHapticEventParameter(parameterID: .hapticIntensity, value: intensity),
+                CHHapticEventParameter(parameterID: .hapticSharpness, value: sharpness),
+            ],
+            relativeTime: time
+        )
+    }
+
+    /// Held for the life of the app. A local engine was released when the function
+    /// returned, which can cut a pattern short before it plays.
+    private static var engine: CHHapticEngine?
+
+    private static func play(_ events: [CHHapticEvent], fallback: @MainActor () -> Void) {
+        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else {
+            fallback()
+            return
+        }
+        do {
+            let engine = try self.engine ?? CHHapticEngine()
+            engine.playsHapticsOnly = true
+            engine.resetHandler = { [weak engine] in try? engine?.start() }
+            self.engine = engine
+            try engine.start()
+            let player = try engine.makePlayer(with: CHHapticPattern(events: events, parameters: []))
+            try player.start(atTime: CHHapticTimeImmediate)
+        } catch {
+            self.engine = nil
+            fallback()
+        }
     }
 
     static func restWarningTap() {
@@ -48,50 +99,11 @@ enum HapticService {
     }
 
     static func workoutCompleted() {
-        guard CHHapticEngine.capabilitiesForHardware().supportsHaptics else {
-            fallbackWorkoutCompleted()
-            return
-        }
-
-        do {
-            let engine = try CHHapticEngine()
-            try engine.start()
-
-            let events: [CHHapticEvent] = [
-                CHHapticEvent(
-                    eventType: .hapticTransient,
-                    parameters: [
-                        CHHapticEventParameter(parameterID: .hapticIntensity, value: 0.8),
-                        CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.5)
-                    ],
-                    relativeTime: 0
-                ),
-                CHHapticEvent(
-                    eventType: .hapticTransient,
-                    parameters: [
-                        CHHapticEventParameter(parameterID: .hapticIntensity, value: 1.0),
-                        CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.7)
-                    ],
-                    relativeTime: 0.12
-                ),
-                CHHapticEvent(
-                    eventType: .hapticTransient,
-                    parameters: [
-                        CHHapticEventParameter(parameterID: .hapticIntensity, value: 1.0),
-                        CHHapticEventParameter(parameterID: .hapticSharpness, value: 1.0)
-                    ],
-                    relativeTime: 0.24
-                ),
-            ]
-
-            let pattern = try CHHapticPattern(events: events, parameters: [])
-            let player = try engine.makePlayer(with: pattern)
-            try player.start(atTime: CHHapticTimeImmediate)
-
-            engine.notifyWhenPlayersFinished { _ in .stopEngine }
-        } catch {
-            fallbackWorkoutCompleted()
-        }
+        play([
+            transient(intensity: 0.8, sharpness: 0.5, at: 0),
+            transient(intensity: 1.0, sharpness: 0.7, at: 0.12),
+            transient(intensity: 1.0, sharpness: 1.0, at: 0.24),
+        ], fallback: { fallbackWorkoutCompleted() })
     }
 
     private static func fallbackWorkoutCompleted() {

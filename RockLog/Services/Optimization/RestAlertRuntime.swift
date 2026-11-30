@@ -43,6 +43,20 @@ enum RestAlertRuntime {
         UIApplication.shared.applicationState == .active
     }
 
+    /// Where a rest's outside pieces are torn down. Tests swap in a recorder.
+    static var teardown: RestTeardownPerforming = SystemRestTeardown()
+
+    /// Ends a rest everywhere outside the view model: the pending "Rest is over"
+    /// notification, any Live Activity, and (when asked) the chirp and its duck.
+    /// Finish, cancel, delete, history edits and restore all come through here.
+    /// Before this they only cleared the on-screen countdown, so the end
+    /// notification still fired after Finish (Lee t365u, Nov 30 2026).
+    static func endRest(stopSound: Bool = true) {
+        teardown.cancelEndNotification()
+        teardown.endLiveActivities()
+        if stopSound { teardown.stopSound() }
+    }
+
     static func tickContext(now: Date) -> RestAlertPolicy.Tick {
         RestAlertPolicy.Tick(
             now: now,
@@ -55,6 +69,18 @@ enum RestAlertRuntime {
             endAlert: RestAlertPreferences.endAlert
         )
     }
+}
+
+protocol RestTeardownPerforming: AnyObject {
+    func cancelEndNotification()
+    func endLiveActivities()
+    func stopSound()
+}
+
+final class SystemRestTeardown: RestTeardownPerforming {
+    func cancelEndNotification() { RestTimerNotificationScheduler.cancelBackup() }
+    func endLiveActivities() { RestActivityController.endAll() }
+    func stopSound() { RestTimerSoundService.stopChirp() }
 }
 
 enum RestActivityController {

@@ -253,6 +253,21 @@ final class WorkoutViewModel {
         restEndDate = nil
     }
 
+    /// Stops a rest everywhere: the countdown and its ticks, the circuit panel,
+    /// the pending "Rest is over" notification, any Live Activity, and the chirp
+    /// and its duck (so an audiobook comes back up). Finish, cancel, delete,
+    /// history edits and restore call this. They used to clear only the
+    /// on-screen countdown, so the end notification still sounded after Finish
+    /// (Lee t365u, Nov 30 2026; since a6f5c87).
+    func endRestCompletely() {
+        restMonitorTask?.cancel()
+        restMonitorTask = nil
+        restAlert = nil
+        circuitBreak = nil
+        restEndDate = nil
+        RestAlertRuntime.endRest()
+    }
+
     private func beginRest(seconds: Double, exercise: Exercise?) {
         let now = Date()
         restExerciseName = exercise?.name ?? "Rest"
@@ -336,6 +351,11 @@ final class WorkoutViewModel {
         resolveSessionState()
         if let session = activeSession, !isProtectedHistorySession(session) {
             Task { await healthKitService.recoverOrStartIfNeeded() }
+        } else {
+            // A rest lives only in memory. With no open workout after a relaunch,
+            // a leftover end notification or Live Activity belongs to a finished
+            // or discarded workout, so clear it. Audio is left alone at launch.
+            RestAlertRuntime.endRest(stopSound: false)
         }
     }
 
@@ -550,7 +570,7 @@ final class WorkoutViewModel {
             // Never flip isCompleted; session already remains in History.
             activeSession = nil
             clearRevisiting()
-            restEndDate = nil
+            endRestCompletely()
             return
         }
         suspendedSession = session
@@ -578,6 +598,7 @@ final class WorkoutViewModel {
             suspendedSession = nil
         }
         clearRevisiting()
+        endRestCompletely()
         // Delay to let the first confirmation dialog dismiss before potentially showing the HealthKit one.
         let vmID = ObjectIdentifier(self)
         if Self.shouldCancelDeferredSaves {
@@ -618,7 +639,7 @@ final class WorkoutViewModel {
             wasRevisit = isRevisitingSavedSession
         }
         clearRevisiting()
-        restEndDate = nil
+        endRestCompletely()
         // Revisit edits never started a new HealthKit workout.
         if wasRevisit { return }
         resolveHealthKitDisposal(.cancelOnly)
@@ -780,7 +801,7 @@ final class WorkoutViewModel {
         let capturedSession = session
         pendingCoachShare = !wasRevisit && CoachAthletePreferences.shouldOfferAfterFinish
         clearRevisiting()
-        restEndDate = nil
+        endRestCompletely()
         // Don't nil activeSession here — keep the workout screen visible as a
         // stable backdrop while the effort-rating sheet and summary cover show.
         // The summary's Done/View Details handlers clear it so no intermediate
@@ -848,8 +869,7 @@ final class WorkoutViewModel {
         restMonitorTask = nil
         restDispatchTimer?.cancel()
         restDispatchTimer = nil
-        restEndDate = nil
-        restAlert = nil
+        endRestCompletely()
         setUndoGeneration &+= 1
         setUndoTask?.cancel()
         setUndoTask = nil
@@ -894,7 +914,7 @@ final class WorkoutViewModel {
         activeSession = session
         revisitingSessionID = session.id
         celebratedExerciseIDsThisSession = []
-        restEndDate = nil
+        endRestCompletely()
         wantsFocusOnWorkoutTab = true
         return true
     }
@@ -1181,7 +1201,7 @@ final class WorkoutViewModel {
         celebratedExerciseIDsThisSession = []
         offerFinishWorkout = false
         revisitingSessionID = nil
-        restEndDate = nil
+        endRestCompletely()
         expirePendingSetUndo()
         setMutationEpoch &+= 1
     }

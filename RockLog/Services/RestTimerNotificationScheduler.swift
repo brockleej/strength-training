@@ -1,7 +1,7 @@
 //  On screen, RestTimerSoundService plays the End alert (chirp, or countdown beeps
 //  then the chirp). There is no background audio keep-alive.
 //  Off screen, one local notification fires at the end time ("Rest is over",
-//  default sound, not Time Sensitive). The app cancels it when it plays the alert
+//  the rest-done chirp sound, not Time Sensitive). The app cancels it when it plays the alert
 //  itself. End alert "Off" does not arm it. No per-second tick notifications are
 //  scheduled (they once produced five banners); legacy ones are cleared here.
 
@@ -50,18 +50,31 @@ enum RestTimerNotificationScheduler {
         let content = UNMutableNotificationContent()
         content.title = exerciseName.isEmpty ? "Rest" : exerciseName
         content.body = "Rest is over"
-        content.sound = .default
+        content.sound = endSound
         let interval = max(1, date.timeIntervalSinceNow)
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         let request = UNNotificationRequest(identifier: backupID, content: content, trigger: trigger)
-        UNUserNotificationCenter.current().add(request)
+        center.add(request)
     }
 
     static func cancelBackup() {
-        let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: [backupID])
-        center.removeDeliveredNotifications(withIdentifiers: [backupID])
+        center.removePending([backupID])
+        center.removeDelivered([backupID])
     }
+
+    /// The end notification's sound: the same three-note chirp the app plays on
+    /// screen (Lee t365u, "not very loud"), so a locked phone sounds like the app.
+    /// iOS plays it at ringer volume. A missing file falls back to the default sound.
+    static let endSoundName = "rest-done.wav"
+
+    static var endSound: UNNotificationSound {
+        Bundle.main.url(forResource: "rest-done", withExtension: "wav") != nil
+            ? UNNotificationSound(named: UNNotificationSoundName(endSoundName))
+            : .default
+    }
+
+    /// Where the end notification is armed and removed. Tests swap in a recorder.
+    static var center: RestNotificationCentering = SystemRestNotificationCenter()
 
     /// Ask once, from the moment he leaves the app during a rest.
     static func requestAuthorizationIfLeavingDuringRest() {
@@ -69,6 +82,27 @@ enum RestTimerNotificationScheduler {
             guard settings.authorizationStatus == .notDetermined else { return }
             UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         }
+    }
+}
+
+/// The three notification-center calls the rest timer makes.
+protocol RestNotificationCentering: AnyObject {
+    func add(_ request: UNNotificationRequest)
+    func removePending(_ identifiers: [String])
+    func removeDelivered(_ identifiers: [String])
+}
+
+final class SystemRestNotificationCenter: RestNotificationCentering {
+    func add(_ request: UNNotificationRequest) {
+        UNUserNotificationCenter.current().add(request)
+    }
+
+    func removePending(_ identifiers: [String]) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: identifiers)
+    }
+
+    func removeDelivered(_ identifiers: [String]) {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 }
 
