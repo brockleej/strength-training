@@ -1,5 +1,22 @@
 # TestFlight — What to Test
 
+## 1.2.4 (1) — not uploaded yet (plain text, no emoji)
+
+```
+What's new in 1.2.4: You can export your workout history. In History, tap the share button and pick All history or New since last export. A workout only counts as exported once the share goes through. Adding a gym now tells you Save needs a name, and a gym pass that went missing after 1.2.3 should be back. The rest timer now stops completely when you finish, discard or delete a workout, so no late "Rest is over" alert. The rest-done sound is louder and briefly lowers an audiobook or music instead of getting lost under it. New users see a "Best for" line and a short summary under each split, plus a new split, Desk Reset, for office workers.
+
+Please try:
+1) History: tap the share button, pick New since last export, and save or send the file. Do it again; it should say there is nothing new. Then try All history.
+2) Settings, Gyms: check your old gym pass is listed. Add a gym, type only a barcode number, and tap Add a name to save. Type a name and Save.
+3) Start a workout, log a set so rest starts, then tap Finish. No rest alert or sound should come later, and the rest Live Activity should go away.
+4) Play an audiobook or music. Log a set and let rest run out. The cue should be easy to hear, the audiobook should dip and come back to full volume, and it should not pause. Try it with the phone locked too.
+5) If the cue is quiet with the phone locked, turn up Ringer and Alerts in iPhone Settings, Sounds and Haptics.
+6) On a fresh install (or a friend's phone), look at the split choices on the first screen and pick Desk Reset.
+Take a screenshot of anything that looks off.
+```
+
+---
+
 ## 1.2.3 (1) — pasted Nov 29, 2026 (TestFlight rejects emoji, so no 📝 here)
 
 ```

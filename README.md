@@ -263,6 +263,17 @@ Current builds for the internal groups (Lee Only and Friends):
 - **1.2.1 (2)** — patch on `cursor/rocklog-1.2`. Marketing version in the RockLog target is 1.2.1, build 2 (build 1 was never uploaded). Uploaded by hand Nov 14, 2026 to Lee Only; the Friends group received it automatically.
 - **1.2.2 (1)** — on branch `cursor/rocklog-1.2.2`, built on top of 1.2.1. Uploaded by hand Nov 26, 2026; Friends and Lee Only have it.
 - **1.2.3 (1)** — on branch `cursor/rocklog-slim`, built on top of 1.2.2. Marketing version 1.2.3, build 1. Uploaded by hand Nov 29, 2026 to the Friends group.
+- **1.2.4 (1)** — on branch `cursor/rocklog-slim`, built on top of 1.2.3. Marketing version 1.2.4, build 1 (app and rest widget). Not uploaded yet; waiting for Lee's OK.
+
+### What's new in 1.2.4
+
+From Lee's notes on 1.2.3 (Nov 30, 2026):
+
+- **Export your history.** History has an Export button (share icon) with two choices: **All history** or **New since last export**. It writes the RockCoach workout file (every set's weight, reps, warm-up, each-side and assisted flags, plus each workout's date, notes, effort and gym). A workout only counts as exported after the share goes through, so cancelling keeps it in the next "new" export. The Programs "Export planned workouts" button (built after 1.2.3, never shipped) is gone.
+- **Gym pass.** When a gym has a barcode but no name, the sheet says **Add a name to save**; tapping it jumps back to the Name field. A gym pass saved by an older build in the old single-barcode spot is copied back into the gyms list. If iCloud's gyms list comes back empty, the list saved on this phone is used.
+- **Rest timer stops after Finish.** Finishing, discarding or deleting a workout ends rest completely: the countdown, the "Rest is over" alert, the Live Activity and the sound. A relaunch with no open workout clears any leftover alert.
+- **Louder rest-done cue.** Three brighter notes at full level and a stronger buzz. An audiobook or music dips briefly for the cue and comes back; it never pauses. On a locked phone the alert follows the iPhone's Ringer and Alerts volume.
+- **First-run split choices explained.** Each split on the first screen has a "Best for" line and a one-line summary. New split: **Desk Reset**, best for office workers (Lower, Upper, Full Body, with extra back, glute and hip work).
 
 ### What's new in 1.2.3
 
