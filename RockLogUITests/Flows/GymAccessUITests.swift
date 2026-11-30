@@ -51,23 +51,28 @@ final class GymAccessUITests: RockLogUITestCase {
         add.tap()
         let code = waitFor(UITestID.gymAccessBarcode)
         code.tap()
-        code.typeText("Z98 765")
+        code.typeText("Z98 765\n")
         let save = waitFor(UITestID.gymAccessSave)
         XCTAssertFalse(save.isEnabled, "Save needs a name")
-        XCTAssertTrue(element(UITestID.gymAccessNameHint).waitForExistence(timeout: 4), "Hint explains the grey Save")
-        // Typing the code scrolls the form; on SE the name row leaves the screen
-        // (that is what Lee saw). Scroll back up without dismissing the sheet.
+        // Typing the code scrolls the form; on SE the Name row leaves the
+        // screen (what Lee saw). The hint row says why and jumps back to Name.
+        let hint = waitFor(UITestID.gymAccessNameHint)
+        scrollUntilHittable(hint)
+        hint.tap()
         let name = element(UITestID.gymAccessName)
-        for _ in 0..<4 where !(name.exists && name.isHittable && name.frame.minY > save.frame.maxY) {
-            code.swipeDown(velocity: .slow)
-        }
-        XCTAssertTrue(save.exists, "The sheet should still be open")
-        name.tap()
-        if (name.value(forKey: "hasKeyboardFocus") as? Bool) != true { name.tap() }
+        XCTAssertTrue(name.waitForExistence(timeout: 4))
+        XCTAssertTrue(name.waitForHasFocus(timeout: 4), "Tapping the hint should put the cursor in Name")
         name.typeText("Hint Gym")
         XCTAssertTrue(save.isEnabled)
         XCTAssertFalse(element(UITestID.gymAccessNameHint).exists)
         save.tap()
         XCTAssertTrue(element(UITestID.gymAccessRow("Hint Gym")).waitForExistence(timeout: 4))
+    }
+}
+
+private extension XCUIElement {
+    func waitForHasFocus(timeout: TimeInterval) -> Bool {
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: self)
+        return XCTWaiter().wait(for: [expectation], timeout: timeout) == .completed
     }
 }
