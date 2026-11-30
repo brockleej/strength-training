@@ -505,4 +505,11 @@ nonisolated enum MachineIncrement {
         let value = max(chosen, step)
         return (value * 1000).rounded() / 1000
     }
+
+    /// The stack's fixed step in pounds, for writing a program file. Pins → nil.
+    static func pounds(of stack: StackDefinition?) -> Double? {
+        guard let stack, stack.pins.isEmpty, let step = stack.step, step > 0 else { return nil }
+        let pounds = MassMath.pounds(fromDisplay: step, unit: stack.pinUnit)
+        return (pounds * 1000).rounded() / 1000
+    }
 }

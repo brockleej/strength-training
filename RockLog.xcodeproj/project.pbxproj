@@ -81,6 +81,7 @@
 		D4C0A0013C0B000000000002 /* PlannedRotationTrackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C0A0013C0B000000000001 /* PlannedRotationTrackTests.swift */; };
 		E5C0A0013C0B000000000002 /* Build121FixesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5C0A0013C0B000000000001 /* Build121FixesTests.swift */; };
 		F6C0A0013C0B000000000002 /* Build122Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C0A0013C0B000000000001 /* Build122Tests.swift */; };
+		F6C0A0013C0D000000000002 /* ProgramExportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C0A0013C0D000000000001 /* ProgramExportTests.swift */; };
 		F6C0A0013C0C000000000002 /* SlimBuildTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C0A0013C0C000000000001 /* SlimBuildTests.swift */; };
 		F6C0A0013C0C000000000004 /* SpeedPassTimingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C0A0013C0C000000000003 /* SpeedPassTimingTests.swift */; };
 		F6C0A0013C0C000000000006 /* SpeedPassLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C0A0013C0C000000000005 /* SpeedPassLogicTests.swift */; };
@@ -212,6 +213,7 @@
 		D4C0A0013C0B000000000001 /* PlannedRotationTrackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannedRotationTrackTests.swift; sourceTree = "<group>"; };
 		E5C0A0013C0B000000000001 /* Build121FixesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Build121FixesTests.swift; sourceTree = "<group>"; };
 		F6C0A0013C0B000000000001 /* Build122Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Build122Tests.swift; sourceTree = "<group>"; };
+		F6C0A0013C0D000000000001 /* ProgramExportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgramExportTests.swift; sourceTree = "<group>"; };
 		F6C0A0013C0C000000000001 /* SlimBuildTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SlimBuildTests.swift; sourceTree = "<group>"; };
 		F6C0A0013C0C000000000003 /* SpeedPassTimingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedPassTimingTests.swift; sourceTree = "<group>"; };
 		F6C0A0013C0C000000000005 /* SpeedPassLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeedPassLogicTests.swift; sourceTree = "<group>"; };
@@ -486,6 +488,7 @@
 				D4C0A0013C0B000000000001 /* PlannedRotationTrackTests.swift */,
 				E5C0A0013C0B000000000001 /* Build121FixesTests.swift */,
 				F6C0A0013C0B000000000001 /* Build122Tests.swift */,
+				F6C0A0013C0D000000000001 /* ProgramExportTests.swift */,
 				F6C0A0013C0C000000000001 /* SlimBuildTests.swift */,
 				F6C0A0013C0C000000000003 /* SpeedPassTimingTests.swift */,
 				F6C0A0013C0C000000000005 /* SpeedPassLogicTests.swift */,
@@ -968,6 +971,7 @@
 				D4C0A0013C0B000000000002 /* PlannedRotationTrackTests.swift in Sources */,
 				E5C0A0013C0B000000000002 /* Build121FixesTests.swift in Sources */,
 				F6C0A0013C0B000000000002 /* Build122Tests.swift in Sources */,
+				F6C0A0013C0D000000000002 /* ProgramExportTests.swift in Sources */,
 				F6C0A0013C0C000000000002 /* SlimBuildTests.swift in Sources */,
 				F6C0A0013C0C000000000004 /* SpeedPassTimingTests.swift in Sources */,
 				F6C0A0013C0C000000000006 /* SpeedPassLogicTests.swift in Sources */,

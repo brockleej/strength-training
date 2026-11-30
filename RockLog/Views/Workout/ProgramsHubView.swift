@@ -96,6 +96,11 @@ struct ProgramsHubView: View {
                         .foregroundStyle(Color.uplift.accent)
                 }
                 .accessibilityIdentifier(AccessibilityID.programsInstructions)
+                Button(action: exportPlan) {
+                    Label("Export planned workouts", systemImage: "square.and.arrow.up")
+                        .foregroundStyle(Color.uplift.accent)
+                }
+                .accessibilityIdentifier(AccessibilityID.programsExport)
                 if !queuedPlannedSessions.isEmpty {
                     Button(role: .destructive) {
                         showClearPlannedConfirm = true
@@ -105,7 +110,7 @@ struct ProgramsHubView: View {
                     .accessibilityIdentifier(AccessibilityID.programsClearPlanned)
                 }
             } header: {
-                Text("Import")
+                Text("Import & export")
             }
             .listRowBackground(Color.uplift.surface1)
         }
@@ -172,6 +177,15 @@ struct ProgramsHubView: View {
     private func shareInstructions() {
         do {
             ShareSheetPresenter.presentFile(try ProgramAuthoringGuide.writeFile())
+        } catch {
+            errorMessage = error.localizedDescription
+            showError = true
+        }
+    }
+
+    private func exportPlan() {
+        do {
+            ShareSheetPresenter.presentFile(try ProgramExportService.writeLatestFile(context: modelContext))
         } catch {
             errorMessage = error.localizedDescription
             showError = true

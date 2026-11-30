@@ -23,6 +23,7 @@ enum AccessibilityID {
     static let programsSchedule = "programs.schedule"
     static let programsInstructions = "programs.instructions"
     static let programsClearPlanned = "programs.clearPlanned"
+    static let programsExport = "programs.export"
     static func programsDay(_ name: String) -> String { "programs.day.\(name)" }
     static let settingsGymAccess = "settings.gymAccess"
     static let gymAccessAdd = "gymAccess.add"
