@@ -8,7 +8,9 @@ final class ProgramExportUITests: RockLogUITestCase {
     func test_programsExport_opensShareSheetWithThePlanFile() {
         launch(preset: "planWaiting")
         waitFor(UITestID.workoutPrograms).tap()
-        let export = waitFor(UITestID.programsExport)
+        waitFor(UITestID.settingsEditSplit)
+        // The List builds rows lazily: on iPhone SE the button exists only once scrolled to.
+        let export = element(UITestID.programsExport)
         scrollUntilHittable(export)
         XCTAssertTrue(export.label.contains("Export planned workouts"), "label=\(export.label)")
         keepScreenshot("Programs Export button")
