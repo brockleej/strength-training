@@ -14,14 +14,27 @@ nonisolated protocol AudioSessionControlling: AnyObject, Sendable {
 }
 
 nonisolated final class SystemAudioSession: AudioSessionControlling, @unchecked Sendable {
-    func setCategory(duck: Bool) throws {
+    /// Playback, so the chirp plays with the ringer switch on silent. It mixes with
+    /// an audiobook or music and, while ducking, lowers it instead of stopping it.
+    static let category: AVAudioSession.Category = .playback
+
+    static func categoryOptions(duck: Bool) -> AVAudioSession.CategoryOptions {
         var options: AVAudioSession.CategoryOptions = [.mixWithOthers]
         if duck { options.insert(.duckOthers) }
-        try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: options)
+        return options
+    }
+
+    /// Deactivating with this option is what tells a paused or ducked app to come back.
+    static func activationOptions(notifyOthers: Bool) -> AVAudioSession.SetActiveOptions {
+        notifyOthers ? [.notifyOthersOnDeactivation] : []
+    }
+
+    func setCategory(duck: Bool) throws {
+        try AVAudioSession.sharedInstance().setCategory(Self.category, mode: .default, options: Self.categoryOptions(duck: duck))
     }
 
     func setActive(_ active: Bool, notifyOthers: Bool) throws {
-        try AVAudioSession.sharedInstance().setActive(active, options: notifyOthers ? [.notifyOthersOnDeactivation] : [])
+        try AVAudioSession.sharedInstance().setActive(active, options: Self.activationOptions(notifyOthers: notifyOthers))
     }
 }
 
@@ -81,23 +94,99 @@ enum RestTimerSoundService {
         // Rising pitch toward zero, like the 1.0 build.
         let pitches: [Double] = [740, 830, 932, 1047, 1175]
         let index = max(0, min(tickWindow - 1, tickWindow - remainingWholeSeconds))
-        playTone(frequency: pitches[index], duration: 0.08, volume: 0.5)
+        playTone(frequency: pitches[index], duration: 0.08, volume: 0.8)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { endDuck() }
     }
 
+    // MARK: - Rest-done chirp
+
+    /// One note of the rest-done chirp.
+    nonisolated struct ChirpNote: Equatable, Sendable {
+        var frequency: Double
+        var start: TimeInterval
+        var duration: TimeInterval
+    }
+
+    /// Lee t365u (Nov 30 2026): "the timer is not very loud". The old cue was two
+    /// soft sine notes (880 / 1175 Hz at 55-65 % level, about 0.5 s), and it began
+    /// before an audiobook had ducked. Now: three bright notes, short-short-long,
+    /// in the 1.5-2.1 kHz band where hearing is most sensitive and a narrator's
+    /// voice is weakest, with an overtone, at full player level, about 0.85 s.
+    /// The same notes are in `rest-done.wav`, the locked-phone notification sound.
+    static let chirpNotes: [ChirpNote] = [
+        ChirpNote(frequency: 1568, start: 0.00, duration: 0.14),
+        ChirpNote(frequency: 1568, start: 0.20, duration: 0.14),
+        ChirpNote(frequency: 2093, start: 0.40, duration: 0.45),
+    ]
+    /// Peak sample level. Full scale less a little headroom so it never clips.
+    static let chirpPeak: Float = 0.97
+    /// Ducking takes a moment to lower other audio. Wait this long before the first note.
+    static let duckLeadIn: TimeInterval = 0.18
+    /// Keep other audio ducked this long after the last note, then let it back up.
+    static let duckTail: TimeInterval = 0.25
+
+    static var chirpLength: TimeInterval {
+        chirpNotes.map { $0.start + $0.duration }.max() ?? 0
+    }
+
+    /// Bumped by `stopChirp`, so a chirp waiting out the duck lead-in never plays
+    /// after a finish, skip or call.
+    private static var chirpGeneration = 0
+
+    /// The rest-done chirp as mono samples. Pure, so tests can check level and length.
+    static func chirpSamples(sampleRate: Double = 44_100) -> [Float] {
+        let total = Int(sampleRate * (chirpNotes.map { $0.start + $0.duration }.max() ?? 0))
+        var samples = [Float](repeating: 0, count: max(0, total))
+        let twoPi = 2.0 * Double.pi
+        for note in chirpNotes {
+            let first = Int(sampleRate * note.start)
+            let count = Int(sampleRate * note.duration)
+            let attack = 0.006
+            let release = min(0.06, note.duration * 0.4)
+            for i in 0..<count where first + i < samples.count {
+                let t = Double(i) / sampleRate
+                let envelope: Double
+                if t < attack {
+                    envelope = t / attack
+                } else if t > note.duration - release {
+                    envelope = max(0, (note.duration - t) / release)
+                } else {
+                    envelope = 1
+                }
+                // Fundamental plus a quieter octave: brighter and easier to pick out.
+                let wave = sin(twoPi * note.frequency * t) + 0.3 * sin(twoPi * 2 * note.frequency * t)
+                samples[first + i] = Float(wave / 1.3 * envelope)
+            }
+        }
+        let peak = samples.map(abs).max() ?? 0
+        guard peak > 0 else { return samples }
+        let gain = chirpPeak / peak
+        return samples.map { $0 * gain }
+    }
+
+    private static var cachedChirp: [Float]?
+
     /// One chirp at zero. The caller decides whether a call or the sound switch forbids it.
+    /// With `duck`, other audio (an audiobook, music) is lowered first, the chirp plays,
+    /// then the session is deactivated with notifyOthersOnDeactivation so it comes back.
     static func playChirp(duck: Bool) {
-        if duck { configureSession(duck: true) } else { configureSessionIfNeeded() }
-        playTone(frequency: 880, duration: 0.12, volume: 0.55)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
-            playTone(frequency: 1175, duration: 0.35, volume: 0.65)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
+        configureSession(duck: duck)
+        chirpGeneration &+= 1
+        let generation = chirpGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + (duck ? duckLeadIn : 0)) {
+            guard generation == chirpGeneration else { return }
+            let samples = cachedChirp ?? chirpSamples(sampleRate: sampleRate)
+            cachedChirp = samples
+            playSamples(samples)
+            DispatchQueue.main.asyncAfter(deadline: .now() + chirpLength + duckTail) {
+                guard generation == chirpGeneration else { return }
                 if duck { endDuck() }
             }
         }
     }
 
     static func stopChirp() {
+        chirpGeneration &+= 1
         player?.stop()
         endDuck()
     }
@@ -133,6 +222,33 @@ enum RestTimerSoundService {
         AudioSessionGate.queue.sync {}
     }
     #endif
+
+    private static func playSamples(_ samples: [Float]) {
+        guard let (engine, player, format) = sharedPlayer() else {
+            AudioServicesPlaySystemSound(1005)
+            return
+        }
+        if !engine.isRunning {
+            try? engine.start()
+            player.play()
+        }
+        let frameCount = AVAudioFrameCount(samples.count)
+        guard frameCount > 0,
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frameCount),
+              let data = buffer.floatChannelData?[0]
+        else {
+            AudioServicesPlaySystemSound(1005)
+            return
+        }
+        buffer.frameLength = frameCount
+        samples.withUnsafeBufferPointer { source in
+            data.update(from: source.baseAddress!, count: samples.count)
+        }
+        player.volume = 1
+        engine.mainMixerNode.outputVolume = 1
+        player.scheduleBuffer(buffer, at: nil, options: [], completionHandler: nil)
+        if !player.isPlaying { player.play() }
+    }
 
     private static func configureSessionIfNeeded() {
         if !didConfigureSession { configureSession(duck: false) }
