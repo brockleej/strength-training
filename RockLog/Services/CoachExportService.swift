@@ -29,6 +29,8 @@ enum CoachExportError: LocalizedError {
     case noWorkingSets
     case nothingNewSinceLastShare
     case nothingLastWeek
+    case noHistory
+    case nothingNewSinceLastExport
 
     var errorDescription: String? {
         switch self {
@@ -38,6 +40,10 @@ enum CoachExportError: LocalizedError {
             return "Nothing new to send. Send a workout from History if you want to send it again."
         case .nothingLastWeek:
             return "No completed workouts last week to send."
+        case .noHistory:
+            return "No finished workouts to export yet."
+        case .nothingNewSinceLastExport:
+            return "Nothing new since your last export. Choose All history to export everything again."
         }
     }
 }
@@ -188,12 +194,28 @@ enum CoachExportService {
         return try writePackage(for: week)
     }
 
-    static func present(_ package: CoachSharePackage) {
+    /// The ledger moves only when the share sheet reports a finished share.
+    static func present(_ package: CoachSharePackage, ledgerKey: String = CoachShareLedger.idsKey) {
         ShareSheetPresenter.presentFile(package.url) { completed in
-            if completed {
-                CoachShareLedger.markShared(package.sessionIDs)
-            }
+            finishShare(package, completed: completed, ledgerKey: ledgerKey)
         }
+    }
+
+    static func finishShare(_ package: CoachSharePackage, completed: Bool, ledgerKey: String) {
+        if completed {
+            CoachShareLedger.markShared(package.sessionIDs, key: ledgerKey)
+        }
+    }
+
+    /// History → Export: every finished workout with logged sets, or only those not exported yet.
+    static func writeHistoryPackage(from completed: [WorkoutSession], onlyNew: Bool) throws -> CoachSharePackage {
+        let logged = completed.filter { $0.isCompleted && SessionMath.setCount(of: $0) > 0 }
+        guard !logged.isEmpty else { throw CoachExportError.noHistory }
+        let chosen = onlyNew
+            ? CoachShareLedger.unshared(from: logged, key: CoachShareLedger.historyIDsKey)
+            : logged.sorted { $0.date < $1.date }
+        guard !chosen.isEmpty else { throw CoachExportError.nothingNewSinceLastExport }
+        return try writePackage(for: chosen)
     }
 
     static func writeUnsharedPackage(

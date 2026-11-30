@@ -156,6 +156,9 @@ enum AccessibilityID {
     static let splitDelete = "split.delete"
 
     static let historyEmpty = "history.empty"
+    static let historyExport = "history.export"
+    static let historyExportAll = "history.export.all"
+    static let historyExportNew = "history.export.new"
 
     static func plannedRow(_ day: String) -> String { "planned.row.\(day)" }
     static let plannedPreviewStart = "planned.preview.start"

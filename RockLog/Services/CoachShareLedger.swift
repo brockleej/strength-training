@@ -5,25 +5,22 @@ import Foundation
 
 enum CoachShareLedger {
     nonisolated static let idsKey = "coachSharedSessionIDs"
+    /// History → Export “New since last export”. Kept apart from RockCoach sends.
+    nonisolated static let historyIDsKey = "historyExportedSessionIDs"
 
-    nonisolated static var sharedIDs: Set<UUID> {
-        get {
-            let raw = AppDefaults.local.stringArray(forKey: idsKey) ?? []
-            return Set(raw.compactMap(UUID.init(uuidString:)))
-        }
-        set {
-            AppDefaults.local.set(newValue.map(\.uuidString).sorted(), forKey: idsKey)
-        }
+    nonisolated static var sharedIDs: Set<UUID> { ids(forKey: idsKey) }
+
+    nonisolated static func ids(forKey key: String) -> Set<UUID> {
+        Set((AppDefaults.local.stringArray(forKey: key) ?? []).compactMap(UUID.init(uuidString:)))
     }
 
-    nonisolated static func markShared<S: Sequence>(_ ids: S) where S.Element == UUID {
-        var next = sharedIDs
-        next.formUnion(ids)
-        sharedIDs = next
+    nonisolated static func markShared<S: Sequence>(_ ids: S, key: String = idsKey) where S.Element == UUID {
+        let next = self.ids(forKey: key).union(ids)
+        AppDefaults.local.set(next.map(\.uuidString).sorted(), forKey: key)
     }
 
-    static func unshared(from sessions: [WorkoutSession]) -> [WorkoutSession] {
-        unshared(from: sessions, alreadyShared: sharedIDs)
+    static func unshared(from sessions: [WorkoutSession], key: String = idsKey) -> [WorkoutSession] {
+        unshared(from: sessions, alreadyShared: ids(forKey: key))
     }
 
     static func unshared(from sessions: [WorkoutSession], alreadyShared: Set<UUID>) -> [WorkoutSession] {

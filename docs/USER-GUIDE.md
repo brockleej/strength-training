@@ -190,6 +190,7 @@ Finished workouts only. Incomplete / cancelled sessions do not appear.
 
 - Month groups, filter chips, and a small all-time strip.
 - Each row: day, date, volume, sets, PR badges.
+- **Export** (share icon, top right): **All history** or **New since last export**. Writes the RockCoach file (`.rocklogcoach`, `rocklog.coach.batch` v1; one workout is `rocklog.coach.session` v1) with every logged set: weight, reps, warm-up, sides, assist, time, lift and workout notes, and effort. “New since last export” counts a workout as exported only after the share finishes. Not a backup — use Settings → Backup to save or move your log.
 
 **Open a session**
 - Lifts and sets, comparison to similar days, Apple Health stats if you saved them.
