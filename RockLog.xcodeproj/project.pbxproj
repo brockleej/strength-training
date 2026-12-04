@@ -72,6 +72,7 @@
 		C0ACF001D0C0000000000025 /* MonthlyOverloadTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0ACF001D0C0000000000023 /* MonthlyOverloadTable.swift */; };
 		C0ACF001D0C000000000000B /* CoachFormatTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0ACF001D0C000000000000A /* CoachFormatTests.swift */; };
 		D4E5F60718293A4B5C6D7E02 /* ProgramImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E5F60718293A4B5C6D7E01 /* ProgramImportTests.swift */; };
+		F7A10013IMP0RT0000000002 /* ProgramImportReplaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7A10013IMP0RT0000000001 /* ProgramImportReplaceTests.swift */; };
 		C4D4A0015A1DE70DE7E7E002 /* SetRowColumnLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D4A0015A1DE70DE7E7E001 /* SetRowColumnLayoutTests.swift */; };
 		G4A1C0015A1DE70DE7E7E002 /* GymAccessLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = G4A1C0015A1DE70DE7E7E001 /* GymAccessLogicTests.swift */; };
 		C4D4A0015A1DE70DE7E7E004 /* DayTypeRegistryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4D4A0015A1DE70DE7E7E003 /* DayTypeRegistryTests.swift */; };
@@ -206,6 +207,7 @@
 		C0ACF001D0C0000000000006 /* CoachProgression.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachProgression.swift; sourceTree = "<group>"; };
 		C0ACF001D0C000000000000A /* CoachFormatTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachFormatTests.swift; sourceTree = "<group>"; };
 		D4E5F60718293A4B5C6D7E01 /* ProgramImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgramImportTests.swift; sourceTree = "<group>"; };
+		F7A10013IMP0RT0000000001 /* ProgramImportReplaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgramImportReplaceTests.swift; sourceTree = "<group>"; };
 		C4D4A0015A1DE70DE7E7E001 /* SetRowColumnLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetRowColumnLayoutTests.swift; sourceTree = "<group>"; };
 		G4A1C0015A1DE70DE7E7E001 /* GymAccessLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymAccessLogicTests.swift; sourceTree = "<group>"; };
 		C4D4A0015A1DE70DE7E7E003 /* DayTypeRegistryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayTypeRegistryTests.swift; sourceTree = "<group>"; };
@@ -484,6 +486,7 @@
 				B8E4F2A01C3D5E7082A4B6C1 /* MonthlyOverloadTests.swift */,
 				C0ACF001D0C000000000000A /* CoachFormatTests.swift */,
 				D4E5F60718293A4B5C6D7E01 /* ProgramImportTests.swift */,
+				F7A10013IMP0RT0000000001 /* ProgramImportReplaceTests.swift */,
 				C4D4A0015A1DE70DE7E7E001 /* SetRowColumnLayoutTests.swift */,
 				G4A1C0015A1DE70DE7E7E001 /* GymAccessLogicTests.swift */,
 				C4D4A0015A1DE70DE7E7E003 /* DayTypeRegistryTests.swift */,
@@ -969,6 +972,7 @@
 				B8E4F2A01C3D5E7082A4B6C2 /* MonthlyOverloadTests.swift in Sources */,
 				C0ACF001D0C000000000000B /* CoachFormatTests.swift in Sources */,
 				D4E5F60718293A4B5C6D7E02 /* ProgramImportTests.swift in Sources */,
+				F7A10013IMP0RT0000000002 /* ProgramImportReplaceTests.swift in Sources */,
 				C4D4A0015A1DE70DE7E7E002 /* SetRowColumnLayoutTests.swift in Sources */,
 				G4A1C0015A1DE70DE7E7E002 /* GymAccessLogicTests.swift in Sources */,
 				C4D4A0015A1DE70DE7E7E004 /* DayTypeRegistryTests.swift in Sources */,
