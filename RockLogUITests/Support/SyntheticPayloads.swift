@@ -47,6 +47,51 @@ enum SyntheticPayloads {
         """
     }
 
+    /// A hotel-style file: one planned workout per entry. Day names start "UI Hotel"
+    /// so every row has its own identifier. Lift names start "UI ".
+    static func programHotel(days: [String]) -> String {
+        let sessions = days.enumerated().map { offset, day -> String in
+            let n = String(format: "%02d", offset + 1)
+            return """
+                  {
+                    "id": "E5000000-0000-4000-8000-0000000001\(n)",
+                    "date": "2026-02-\(n)T00:00:00Z",
+                    "dayType": "\(day)",
+                    "rotationTrack": "A",
+                    "notes": "",
+                    "exercises": [
+                      {
+                        "id": "E5000000-0000-4000-8000-0000000002\(n)",
+                        "name": "UI \(day) Lift",
+                        "muscleGroup": "Quads",
+                        "trainingMode": "Strength",
+                        "notes": "",
+                        "sets": [
+                          {"setNumber": 1, "weightLbs": 45, "reps": 8, "isWarmup": false, "isEachSide": false, "isAssisted": false}
+                        ]
+                      }
+                    ]
+                  }
+            """
+        }
+        return """
+        {
+          "format": "rocklog.program",
+          "schemaVersion": 1,
+          "exportedAt": "2026-01-01T00:00:00Z",
+          "block": {
+            "id": "E5000000-0000-4000-8000-000000000001",
+            "name": "UI Hotel Block",
+            "notes": "",
+            "startDate": "2026-02-01T00:00:00Z",
+            "sessions": [
+        \(sessions.joined(separator: ",\n"))
+            ]
+          }
+        }
+        """
+    }
+
     static func splitAlphaBeta() -> String {
         """
         {

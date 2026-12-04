@@ -12,10 +12,7 @@ final class ImportAndBackupUITests: RockLogUITestCase {
             preset: "typical",
             environment: SyntheticPayloads.environment(json: SyntheticPayloads.programMysteryLift())
         )
-        dismissAlert(button: "Add to my plan")
-        dismissAlert(button: "Keep my current split")
-        XCTAssertTrue(app.buttons["OK"].waitForExistence(timeout: 4))
-        app.buttons["OK"].tap()
+        dismissAlert(button: "Add to the end of my plan")
 
         XCTAssertTrue(app.staticTexts["What's next"].waitForExistence(timeout: 8))
         XCTAssertTrue(element(UITestID.plannedRow("Push")).waitForExistence(timeout: 6))

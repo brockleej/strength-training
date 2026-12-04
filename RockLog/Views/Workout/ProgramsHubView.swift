@@ -14,9 +14,7 @@ struct ProgramsHubView: View {
     private var splitScheduleModeRaw: String = SplitScheduleMode.rolling.rawValue
 
     @State private var isImporting = false
-    @State private var pendingProgram: ProgramDocument?
-    @State private var pendingProgramPrompt = ProgramImportService.addPlanPrompt(sessionCount: 1, weekCount: 1)
-    @State private var showProgramConfirmation = false
+    @State private var pendingProgramImport: PendingProgramImport?
     @State private var pendingSplitDocument: ProgramDocument?
     @State private var showImportSplitConfirm = false
     @State private var showClearPlannedConfirm = false
@@ -118,15 +116,15 @@ struct ProgramsHubView: View {
         ) { result in
             handleImport(result)
         }
-        .alert(pendingProgramPrompt.title, isPresented: $showProgramConfirmation) {
-            Button(pendingProgramPrompt.cancelTitle, role: .cancel) { pendingProgram = nil }
-            Button(pendingProgramPrompt.confirmTitle) {
-                if let document = pendingProgram {
-                    importProgram(document)
-                }
+        .programImportAlert(pending: $pendingProgramImport) { result, mode in
+            switch result {
+            case .success(let imported):
+                successMessage = ProgramImportService.resultMessage(summary: imported.summary, mode: mode)
+                showSuccess = true
+            case .failure(let error):
+                errorMessage = error.localizedDescription
+                showError = true
             }
-        } message: {
-            Text(pendingProgramPrompt.message)
         }
         .alert(ProgramImportService.importSplitTitle, isPresented: $showImportSplitConfirm) {
             Button(ProgramImportService.importSplitCancelTitle, role: .cancel) {}
@@ -192,9 +190,10 @@ struct ProgramsHubView: View {
                 let data = try Data(contentsOf: url)
                 switch try IncomingRockLogFile.parse(data) {
                 case .program(let document):
-                    pendingProgram = document
-                    pendingProgramPrompt = ProgramImportService.summarize(document).confirmationPrompt
-                    showProgramConfirmation = true
+                    pendingProgramImport = PendingProgramImport(
+                        document: document,
+                        prompt: ProgramImportService.importPrompt(for: document, context: modelContext)
+                    )
                 case .split(let document):
                     pendingSplitDocument = document
                     showImportSplitConfirm = true
@@ -216,22 +215,6 @@ struct ProgramsHubView: View {
         do {
             try ProgramImportService.importSplit(document, context: modelContext)
             successMessage = ProgramImportService.importSplitResultMessage(removedUnusedPlan: false)
-            showSuccess = true
-        } catch {
-            errorMessage = error.localizedDescription
-            showError = true
-        }
-    }
-
-    private func importProgram(_ document: ProgramDocument) {
-        do {
-            _ = try ProgramImportService.importDocument(
-                document,
-                context: modelContext,
-                shiftingStartTo: nil,
-                replaceUnusedPlan: false
-            )
-            successMessage = "Planned workouts added."
             showSuccess = true
         } catch {
             errorMessage = error.localizedDescription

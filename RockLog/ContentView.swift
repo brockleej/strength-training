@@ -16,12 +16,7 @@ struct ContentView: View {
     /// While true the TabView (including Focus / workout list) is torn down
     /// so restore can delete SwiftData rows without those views reading them.
     @State private var storeReplaceInProgress = false
-    @State private var pendingIncomingProgram: ProgramDocument?
-    @State private var incomingProgramPrompt = ProgramImportService.addPlanPrompt(sessionCount: 1, weekCount: 1)
-    @State private var showIncomingProgramConfirm = false
-    @State private var pendingReplaceSplitDocument: ProgramDocument?
-    @State private var pendingReplaceSplitSummary: ProgramImportSummary?
-    @State private var showReplaceSplitConfirm = false
+    @State private var pendingProgramImport: PendingProgramImport?
     @State private var pendingIncomingSplit: ProgramDocument?
     @State private var showIncomingSplitConfirm = false
     @State private var showIncomingKeepPlannedConfirm = false
@@ -31,53 +26,8 @@ struct ContentView: View {
 
     var body: some View {
         chrome
-            .alert(
-                incomingProgramPrompt.title,
-                isPresented: $showIncomingProgramConfirm
-            ) {
-                Button(incomingProgramPrompt.cancelTitle, role: .cancel) {
-                    pendingIncomingProgram = nil
-                }
-                Button(incomingProgramPrompt.confirmTitle) {
-                    if let document = pendingIncomingProgram {
-                        importIncomingProgram(document, shiftStartToToday: false)
-                    }
-                    pendingIncomingProgram = nil
-                }
-                Button(ProgramImportService.replaceUnusedPlanTitle, role: .destructive) {
-                    if let document = pendingIncomingProgram {
-                        importIncomingProgram(
-                            document,
-                            shiftStartToToday: false,
-                            replaceUnusedPlan: true
-                        )
-                    }
-                    pendingIncomingProgram = nil
-                }
-                Button(ProgramImportService.startThisBlockTodayTitle) {
-                    if let document = pendingIncomingProgram {
-                        importIncomingProgram(document, shiftStartToToday: true)
-                    }
-                    pendingIncomingProgram = nil
-                }
-            } message: {
-                Text(incomingProgramPrompt.message)
-            }
-            .alert(
-                ProgramImportService.useThisSplitTitle,
-                isPresented: $showReplaceSplitConfirm
-            ) {
-                Button(ProgramImportService.keepCurrentSplitTitle, role: .cancel) {
-                    finishIncomingProgramImport(replacedSplit: false)
-                }
-                Button(ProgramImportService.useThisSplitConfirmTitle) {
-                    if let document = pendingReplaceSplitDocument {
-                        ProgramImportService.replaceSplit(from: document, context: modelContext)
-                    }
-                    finishIncomingProgramImport(replacedSplit: true)
-                }
-            } message: {
-                Text(ProgramImportService.replaceSplitMessage())
+            .programImportAlert(pending: $pendingProgramImport) { result, mode in
+                finishIncomingProgramImport(result, mode: mode)
             }
             .alert(
                 ProgramImportService.importSplitTitle,
@@ -306,9 +256,10 @@ struct ContentView: View {
         do {
             switch try IncomingRockLogFile.parse(data) {
             case .program(let document):
-                pendingIncomingProgram = document
-                incomingProgramPrompt = ProgramImportService.summarize(document).confirmationPrompt
-                showIncomingProgramConfirm = true
+                pendingProgramImport = PendingProgramImport(
+                    document: document,
+                    prompt: ProgramImportService.importPrompt(for: document, context: modelContext)
+                )
             case .split(let document):
                 pendingIncomingSplit = document
                 showIncomingSplitConfirm = true
@@ -387,42 +338,23 @@ struct ContentView: View {
         }
     }
 
-    private func importIncomingProgram(
-        _ document: ProgramDocument,
-        shiftStartToToday: Bool,
-        replaceUnusedPlan: Bool = false
+    /// No result alert on success: Workout opens on What's next, which shows the new plan.
+    /// A file that is already on the phone changes nothing, so that one says so.
+    private func finishIncomingProgramImport(
+        _ result: Result<ProgramImportResult, Error>,
+        mode: ProgramImportMode
     ) {
-        do {
-            let result = try ProgramImportService.importDocument(
-                document,
-                context: modelContext,
-                shiftingStartTo: shiftStartToToday ? Calendar.current.startOfDay(for: .now) : nil,
-                replaceUnusedPlan: replaceUnusedPlan
-            )
-            pendingReplaceSplitDocument = document
-            pendingReplaceSplitSummary = result.summary
-            // Next run loop so this alert can replace the import confirm.
-            Task { @MainActor in
-                showReplaceSplitConfirm = true
+        switch result {
+        case .success(let imported):
+            if imported.summary.sessionCount == 0 {
+                incomingFileMessage = ProgramImportService.resultMessage(summary: imported.summary, mode: mode)
+                Task { @MainActor in showIncomingFileMessage = true }
+            } else {
+                selectedTab = "workout"
             }
-        } catch {
+        case .failure(let error):
             incomingFileMessage = error.localizedDescription
-            showIncomingFileMessage = true
-        }
-    }
-
-    private func finishIncomingProgramImport(replacedSplit: Bool) {
-        let summary = pendingReplaceSplitSummary
-        pendingReplaceSplitDocument = nil
-        pendingReplaceSplitSummary = nil
-        guard let summary else { return }
-        let message = ProgramImportService.resultMessage(
-            summary: summary,
-            replacedSplit: replacedSplit
-        )
-        Task { @MainActor in
-            incomingFileMessage = message
-            showIncomingFileMessage = true
+            Task { @MainActor in showIncomingFileMessage = true }
         }
     }
 

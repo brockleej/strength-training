@@ -153,5 +153,8 @@ enum UITestID {
 
     static func plannedRow(_ day: String) -> String { "planned.row.\(day)" }
     static let plannedPreviewStart = "planned.preview.start"
+    static let importReplaceNext = "import.replaceNext"
+    static let importAddToEnd = "import.addToEnd"
+    static let importCancel = "import.cancel"
     static func dayPlanExercise(_ name: String) -> String { "dayPlan.exercise.\(name)" }
 }

@@ -74,14 +74,6 @@ final class ProgramImportTests: RockLogStoreTestCase {
     }
 
     func test_confirmationCopy_isPlainLanguage() {
-        XCTAssertEqual(
-            ProgramImportService.confirmationMessage(sessionCount: 24, weekCount: 8),
-            "This file has 24 workouts over 8 weeks. “Add to my plan” keeps the planned days you already have. “Replace upcoming planned days” removes only planned days you haven’t started. Finished workouts in History are never changed."
-        )
-        XCTAssertEqual(
-            ProgramImportService.confirmationMessage(sessionCount: 1, weekCount: 1),
-            "This file has 1 workout. “Add to my plan” keeps the planned days you already have. “Replace upcoming planned days” removes only planned days you haven’t started. Finished workouts in History are never changed."
-        )
         XCTAssertEqual(PlannedBlockQueue.nextUpLabel(dayName: "Lower"), "Next up: Lower")
         XCTAssertEqual(PlannedBlockQueue.cardSecondary(isNext: true, liftCount: 6), "Next up · 6 lifts")
         XCTAssertEqual(PlannedBlockQueue.cardSecondary(isNext: false, liftCount: 1), "Then · 1 lift")
@@ -107,19 +99,11 @@ final class ProgramImportTests: RockLogStoreTestCase {
         )
         XCTAssertEqual(todayVM.selectedDayType, .lower)
         XCTAssertNil(todayVM.incompleteWeekPrompt)
-        XCTAssertEqual(ProgramImportService.startThisBlockTodayTitle, "Start this block today")
-        XCTAssertEqual(ProgramImportService.useThisSplitTitle, "Also change your weekly days?")
-        XCTAssertEqual(ProgramImportService.useThisSplitConfirmTitle, "Use these days")
-        XCTAssertEqual(ProgramImportService.keepCurrentSplitTitle, "Keep my current split")
         XCTAssertEqual(ListMutationCopy.keepLastDayTitle, "Keep at least one day")
         XCTAssertTrue(ListMutationCopy.keepLastDayMessage.contains("one day"))
         XCTAssertTrue(ListMutationCopy.keepLastDayWithBlockMessage.contains("use it as your split"))
         XCTAssertFalse(ListMutationCopy.keepLastDayMessage.localizedCaseInsensitiveContains("JSON"))
         XCTAssertFalse(ListMutationCopy.keepLastDayWithBlockMessage.localizedCaseInsensitiveContains("DayType"))
-        XCTAssertEqual(
-            ProgramImportService.replaceSplitMessage(),
-            "Today would rotate through this file’s days instead of your current split. Keep my current split leaves your days alone; the planned workouts are added either way. Finished workouts stay in History."
-        )
         XCTAssertEqual(
             ProgramImportService.importSplitMessage(),
             "Your days and the lifts on each day will be replaced by this file. Finished workouts stay in History."
@@ -141,11 +125,6 @@ final class ProgramImportTests: RockLogStoreTestCase {
         )
         XCTAssertFalse(ProgramImportService.importSplitMessage().localizedCaseInsensitiveContains("JSON"))
         XCTAssertFalse(ProgramImportService.keepPlannedAfterSplitMessage().localizedCaseInsensitiveContains("JSON"))
-        XCTAssertFalse(ProgramImportService.replaceSplitMessage().localizedCaseInsensitiveContains("backup"))
-        XCTAssertFalse(ProgramImportService.replaceSplitMessage().localizedCaseInsensitiveContains("JSON"))
-        XCTAssertFalse(ProgramImportService.confirmationMessage(sessionCount: 24, weekCount: 8).localizedCaseInsensitiveContains("schema"))
-        XCTAssertFalse(ProgramImportService.confirmationMessage(sessionCount: 24, weekCount: 8).localizedCaseInsensitiveContains("JSON"))
-        XCTAssertFalse(ProgramImportService.confirmationMessage(sessionCount: 24, weekCount: 8).localizedCaseInsensitiveContains("dates in the file"))
         let added = ProgramImportSummary(
             blockName: "Demo",
             sessionCount: 8,
@@ -154,12 +133,14 @@ final class ProgramImportTests: RockLogStoreTestCase {
             skippedDuplicateSessionCount: 0
         )
         XCTAssertEqual(
-            ProgramImportService.resultMessage(summary: added, replacedSplit: false),
-            "Added 8 workouts over 8 weeks to your plan. Your history is unchanged."
+            ProgramImportService.resultMessage(summary: added, mode: .addToEnd),
+            "Added 8 workouts over 8 weeks to the end of your plan. Your history is unchanged."
         )
-        XCTAssertTrue(
-            ProgramImportService.resultMessage(summary: added, replacedSplit: true)
-                .contains("Your training split now matches this file")
+        var replacedThree = added
+        replacedThree.replacedCount = 3
+        XCTAssertEqual(
+            ProgramImportService.resultMessage(summary: replacedThree, mode: .replaceNext),
+            "Replaced your next 3 workouts with 8 workouts over 8 weeks. Your history is unchanged."
         )
     }
 
@@ -557,7 +538,7 @@ final class ProgramImportTests: RockLogStoreTestCase {
         XCTAssertEqual(SessionRosterLogic.names(in: try XCTUnwrap(vm.activeSession)), ["Conventional Deadlift"])
     }
 
-    func test_replaceUnusedPlan_keepsCompletedAndReloadsLeftover() throws {
+    func test_replaceNext_keepsCompletedAndReloadsLeftover() throws {
         let context = container.mainContext
         let document = rotatingLowerDocument(
             dlDate: .now,
@@ -579,7 +560,7 @@ final class ProgramImportTests: RockLogStoreTestCase {
         _ = try ProgramImportService.importDocument(
             edited,
             context: context,
-            replaceUnusedPlan: true
+            mode: .replaceNext
         )
 
         let all = try context.fetch(FetchDescriptor<WorkoutSession>())
@@ -658,29 +639,6 @@ final class ProgramImportTests: RockLogStoreTestCase {
         XCTAssertTrue(calendar.isDate(sessions[1].date, inSameDayAs: thursday))
         XCTAssertEqual(sessions[0].day, .lower)
         XCTAssertEqual(SessionRosterLogic.names(in: sessions[0]), ["Conventional Deadlift"])
-    }
-
-    func test_import_shiftStartToToday_isOptIn() throws {
-        let context = container.mainContext
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone.current
-        let monday = calendar.date(from: DateComponents(year: 2026, month: 8, day: 31))!
-        let thursday = calendar.date(byAdding: .day, value: 3, to: monday)!
-        let document = rotatingLowerDocument(dlDate: monday, rdlDate: thursday)
-        let today = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_700_000_000))
-
-        _ = try ProgramImportService.importDocument(
-            document,
-            context: context,
-            shiftingStartTo: today
-        )
-
-        let sessions = try context.fetch(FetchDescriptor<WorkoutSession>())
-            .sorted { $0.date < $1.date }
-        XCTAssertTrue(calendar.isDate(sessions[0].date, inSameDayAs: today))
-        let shiftedThursday = calendar.date(byAdding: .day, value: 3, to: today)!
-        XCTAssertTrue(calendar.isDate(sessions[1].date, inSameDayAs: shiftedThursday))
-        XCTAssertFalse(calendar.isDate(sessions[0].date, inSameDayAs: monday))
     }
 
     func test_schemaVersion_acceptsOlderCompatibleFiles_andNamesTheRejectedVersion() throws {
@@ -793,7 +751,7 @@ final class ProgramImportTests: RockLogStoreTestCase {
         }
     }
 
-    func test_replaceUnusedPlan_rejectsOutOfRangeWeight_withoutDeleting() throws {
+    func test_replaceNext_rejectsOutOfRangeWeight_withoutDeleting() throws {
         let context = container.mainContext
         let document = sampleDocument(firstSession: Date(timeIntervalSince1970: 1_800_000_000))
         _ = try ProgramImportService.importDocument(document, context: context)
@@ -802,7 +760,7 @@ final class ProgramImportTests: RockLogStoreTestCase {
         var rejected = document
         rejected.block.sessions[0].exercises[0].sets[0].weightLbs = 10_001
         XCTAssertThrowsError(
-            try ProgramImportService.importDocument(rejected, context: context, replaceUnusedPlan: true)
+            try ProgramImportService.importDocument(rejected, context: context, mode: .replaceNext)
         )
 
         let sessions = try context.fetch(FetchDescriptor<WorkoutSession>())

@@ -1,5 +1,6 @@
 //  Merge a rocklog.program file into the live store. Never deletes history
-//  or the library. Split stays unless the user taps Use these days.
+//  or the library, and never touches the split. Two ways in: replace the
+//  next N waiting workouts (N = the file's count) or add to the end.
 //  Exercise match: UUID, then name.
 
 import Foundation
@@ -15,10 +16,29 @@ struct ProgramImportSummary: Equatable {
     var machineStepsSet: Int = 0
     /// Lifts where a step he picked on the phone was kept over the file's.
     var machineStepsKept: Int = 0
+    /// Waiting workouts that Replace removed to make room.
+    var replacedCount: Int = 0
+}
 
-    var confirmationPrompt: RestorePrompt {
-        ProgramImportService.addPlanPrompt(sessionCount: sessionCount, weekCount: weekCount)
-    }
+/// How an opened file lands in the plan.
+enum ProgramImportMode: Equatable {
+    /// Swap the next N waiting workouts for the file's N. The rest follow in order.
+    case replaceNext
+    /// Put the file after everything already planned, as one block.
+    case addToEnd
+}
+
+/// Copy for the one alert shown when a planned-workout file is opened.
+struct ProgramImportPrompt: Equatable {
+    var title: String
+    var message: String
+    var replaceTitle: String
+    var addTitle: String
+    var cancelTitle: String
+    /// Workouts in the file (N).
+    var incomingCount: Int
+    /// The next workouts Replace would swap out, in order.
+    var replacedNames: [String]
 }
 
 struct ProgramImportResult: Equatable {
@@ -37,16 +57,8 @@ struct ProgramSplitExercise: Equatable {
 }
 
 enum ProgramImportService {
-    /// Explicit opt-in. Default import keeps file dates as metadata; the
-    /// unused queue still rolls to the first unstarted session.
-    static let startThisBlockTodayTitle = "Start this block today"
-    static let useThisSplitTitle = "Also change your weekly days?"
-    static let useThisSplitConfirmTitle = "Use these days"
-    static let keepCurrentSplitTitle = "Keep my current split"
-    static let addPlanTitle = "Add planned workouts?"
-    static let addToPlanTitle = "Add to my plan"
-    static let replaceUnusedPlanTitle = "Replace upcoming planned days"
-    static let addPlanCancelTitle = "Cancel"
+    static let addToEndTitle = "Add to the end of my plan"
+    static let importCancelTitle = "Cancel"
     static let importSplitTitle = "Replace your training split?"
     static let importSplitConfirmTitle = "Replace my split"
     static let importSplitCancelTitle = "Cancel"
@@ -82,38 +94,135 @@ enum ProgramImportService {
         return "\(sessionText) over \(weekCount) weeks"
     }
 
-    /// Human copy for the Files / share-sheet confirm. No jargon.
-    static func confirmationMessage(sessionCount: Int, weekCount: Int) -> String {
-        "This file has \(planAmount(sessionCount: sessionCount, weekCount: weekCount)). "
-            + "“\(addToPlanTitle)” keeps the planned days you already have. "
-            + "“\(replaceUnusedPlanTitle)” removes only planned days you haven’t started. "
-            + "Finished workouts in History are never changed."
+    private static func workoutsText(_ count: Int) -> String {
+        count == 1 ? "1 workout" : "\(count) workouts"
     }
 
-    static func addPlanPrompt(sessionCount: Int, weekCount: Int) -> RestorePrompt {
-        RestorePrompt(
-            title: addPlanTitle,
-            message: confirmationMessage(sessionCount: sessionCount, weekCount: weekCount),
-            confirmTitle: addToPlanTitle,
-            cancelTitle: addPlanCancelTitle
+    // MARK: - The one import alert
+
+    static func promptTitle(count: Int) -> String {
+        "Add \(workoutsText(max(1, count))) from this file?"
+    }
+
+    static func replaceButtonTitle(count: Int, firstName: String?) -> String {
+        if count == 1 {
+            guard let firstName, !firstName.isEmpty else { return "Replace my next workout" }
+            return "Replace my next workout (\(firstName))"
+        }
+        return "Replace my next \(count) workouts"
+    }
+
+    /// "Legs, Push, Pull", capped so a long file keeps the alert short.
+    static func nameList(_ names: [String], limit: Int = 8) -> String {
+        guard names.count > limit else { return names.joined(separator: ", ") }
+        let shown = names.prefix(limit).joined(separator: ", ")
+        return "\(shown), and \(names.count - limit) more"
+    }
+
+    /// `upcoming` is what Replace would swap out. `fromPlan` is true when those
+    /// are waiting planned workouts, false when they are the next split days.
+    static func promptMessage(count: Int, upcoming: [String], fromPlan: Bool) -> String {
+        let n = max(1, count)
+        if upcoming.isEmpty {
+            return n == 1
+                ? "You have nothing planned yet, so this will be your next workout."
+                : "You have nothing planned yet, so these will be your next workouts."
+        }
+        if fromPlan, upcoming.count < n {
+            let left = workoutsText(upcoming.count)
+            let pronoun = upcoming.count == 1 ? "it" : "them"
+            return "Your plan only has \(left) left. This will replace \(pronoun): \(nameList(upcoming)). "
+                + "Finished workouts in History are never changed."
+        }
+        if n == 1 {
+            return "This will replace your next workout: \(upcoming[0]). Everything after it stays in order."
+        }
+        return "This will replace your next \(n) workouts: \(nameList(upcoming)). Everything after them stays in order."
+    }
+
+    static func importPrompt(count: Int, upcoming: [String], fromPlan: Bool) -> ProgramImportPrompt {
+        let n = max(1, count)
+        let names = Array(upcoming.prefix(n))
+        return ProgramImportPrompt(
+            title: promptTitle(count: n),
+            message: promptMessage(count: n, upcoming: names, fromPlan: fromPlan),
+            replaceTitle: replaceButtonTitle(count: n, firstName: names.first),
+            addTitle: addToEndTitle,
+            cancelTitle: importCancelTitle,
+            incomingCount: n,
+            replacedNames: names
         )
     }
 
-    static func replaceSplitMessage() -> String {
-        "Today would rotate through this file’s days instead of your current split. Keep my current split leaves your days alone; the planned workouts are added either way. Finished workouts stay in History."
+    /// The next `count` split days, starting at what Today would suggest and
+    /// walking the cycle. Used when no planned workouts are waiting.
+    static func upcomingSplitDays(
+        count: Int,
+        orderedDays: [DayType],
+        stamps: [SplitScheduleLogic.SessionStamp],
+        mode: SplitScheduleMode,
+        carryoverDayNames: [String]
+    ) -> [String] {
+        guard count > 0,
+              let first = SplitScheduleLogic.suggestedDay(
+                orderedDays: orderedDays,
+                sessions: stamps,
+                mode: mode,
+                carryoverDayNames: carryoverDayNames
+              )
+        else { return [] }
+        let cycle = SplitScheduleLogic.cycleDays(from: orderedDays)
+        guard !cycle.isEmpty else { return [first.rawValue] }
+        var index = cycle.firstIndex(where: { $0.rawValue == first.rawValue })
+        var names = [first.rawValue]
+        while names.count < count {
+            let next = ((index ?? -1) + 1) % cycle.count
+            names.append(cycle[next].rawValue)
+            index = next
+        }
+        return names
     }
 
-    static func resultMessage(summary: ProgramImportSummary, replacedSplit: Bool) -> String {
+    /// The alert for this file on this phone: the next N waiting workouts,
+    /// or the next N split days when nothing is waiting.
+    @MainActor
+    static func importPrompt(for document: ProgramDocument, context: ModelContext) -> ProgramImportPrompt {
+        let count = max(1, document.block.sessions.count)
+        let all = (try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []
+        let waiting = PlannedBlockQueue.unusedSessions(in: all)
+        if !waiting.isEmpty {
+            let names = waiting.prefix(count).map {
+                PlannedBlockQueue.trackedDayTitle(dayName: $0.day.rawValue, track: $0.track)
+            }
+            return importPrompt(count: count, upcoming: Array(names), fromPlan: true)
+        }
+        let stamps = all.filter(\.isCompleted).map {
+            SplitScheduleLogic.SessionStamp(dayName: $0.day.rawValue, date: $0.date)
+        }
+        let names = upcomingSplitDays(
+            count: count,
+            orderedDays: DayTypeRegistry.shared.activeDays,
+            stamps: stamps,
+            mode: SplitSchedulePreferences.mode,
+            carryoverDayNames: SplitSchedulePreferences.carryoverDayNames
+        )
+        return importPrompt(count: count, upcoming: names, fromPlan: false)
+    }
+
+    static func resultMessage(summary: ProgramImportSummary, mode: ProgramImportMode) -> String {
         if summary.sessionCount == 0 {
-            return replacedSplit
-                ? "Those planned workouts are already on this phone. Your training split now matches this block."
-                : "Those planned workouts are already on this phone."
+            return "Those planned workouts are already on this phone."
         }
         let amount = planAmount(sessionCount: summary.sessionCount, weekCount: summary.weekCount)
-        if replacedSplit {
-            return "Added \(amount) to your plan. Your training split now matches this file. History is unchanged."
+        let lead: String
+        if mode == .replaceNext, summary.replacedCount > 0 {
+            lead = "Replaced your next \(workoutsText(summary.replacedCount)) with \(amount)."
+        } else if mode == .addToEnd {
+            lead = "Added \(amount) to the end of your plan."
+        } else {
+            lead = "Added \(amount) to your plan."
         }
-        return "Added \(amount) to your plan. Your history is unchanged.\(machineStepLine(summary))"
+        return "\(lead) Your history is unchanged.\(machineStepLine(summary))"
     }
 
     private static func machineStepLine(_ summary: ProgramImportSummary) -> String {
@@ -244,35 +353,6 @@ enum ProgramImportService {
         return max(1, Int(ceil(Double(days + 1) / 7.0)))
     }
 
-    static func summarize(_ document: ProgramDocument) -> ProgramImportSummary {
-        ProgramImportSummary(
-            blockName: document.block.name,
-            sessionCount: document.block.sessions.count,
-            weekCount: weekCount(from: document.block.sessions.map(\.date)),
-            createdExerciseCount: 0,
-            skippedDuplicateSessionCount: 0
-        )
-    }
-
-    /// Opt-in only. Shift every session so the block’s first day lands on `anchor`.
-    static func anchoredSessions(
-        in document: ProgramDocument,
-        to anchor: Date,
-        calendar: Calendar = .current
-    ) -> [ProgramSessionPayload] {
-        let sourceDates = document.block.sessions.map(\.date) + [document.block.startDate]
-        guard let earliest = sourceDates.min() else { return document.block.sessions }
-        let from = calendar.startOfDay(for: earliest)
-        let to = calendar.startOfDay(for: anchor)
-        let dayShift = calendar.dateComponents([.day], from: from, to: to).day ?? 0
-        guard dayShift != 0 else { return document.block.sessions }
-        return document.block.sessions.map { session in
-            var copy = session
-            copy.date = calendar.date(byAdding: .day, value: dayShift, to: session.date) ?? session.date
-            return copy
-        }
-    }
-
     /// Delete planned sessions that have not been started. Finished workouts stay.
     @MainActor
     static func removeUnusedPlannedSessions(context: ModelContext) {
@@ -288,27 +368,44 @@ enum ProgramImportService {
         ModelSave.logged(context, action: "ProgramImportService")
     }
 
-    /// Merge the file’s sessions. Dates stay as written unless `shiftingStartTo` is set.
-    /// `replaceUnusedPlan` drops leftover planned days first, then imports this file.
+    /// Merge the file’s sessions. Dates stay as written.
+    /// `.addToEnd` puts them after every waiting workout as one block.
+    /// `.replaceNext` removes the next N waiting workouts (N = the file’s count)
+    /// and puts the file there; the rest follow in order. History is never touched.
     @MainActor
     static func importDocument(
         _ document: ProgramDocument,
         context: ModelContext,
-        shiftingStartTo anchor: Date? = nil,
-        replaceUnusedPlan: Bool = false
+        mode: ProgramImportMode = .addToEnd
     ) throws -> ProgramImportResult {
         try ProgramCodec.validateValues(document)
-        if replaceUnusedPlan {
-            removeUnusedPlannedSessions(context: context)
-        }
-        let sessions: [ProgramSessionPayload]
-        if let anchor {
-            sessions = anchoredSessions(in: document, to: anchor)
-        } else {
-            sessions = document.block.sessions
-        }
+        let sessions = document.block.sessions
         guard !sessions.isEmpty else {
             throw ProgramDocument.ProgramFormatError.emptyBlock
+        }
+
+        let before = (try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []
+        let waiting = PlannedBlockQueue.unusedSessions(in: before)
+        var orderBase = (waiting.map(\.planOrder).max() ?? -1) + 1
+        var tail: [WorkoutSession] = []
+        var replaced = 0
+        if mode == .replaceNext {
+            orderBase = 0
+            // A file session already on the phone is skipped, so it must not cost a slot.
+            let candidates = Array(waiting.prefix(sessions.count))
+            let staying = Set(before.map(\.id)).subtracting(candidates.map(\.id))
+            let incoming = sessions.filter { !staying.contains($0.id) }.count
+            let victims = Array(candidates.prefix(incoming))
+            tail = Array(waiting.dropFirst(victims.count))
+            replaced = victims.count
+            if !victims.isEmpty {
+                for victim in victims { context.delete(victim) }
+                let blocks = (try? context.fetch(FetchDescriptor<TrainingBlock>())) ?? []
+                for block in blocks where block.sessionsArray.allSatisfy({ victims.contains($0) }) {
+                    context.delete(block)
+                }
+                ModelSave.logged(context, action: "ProgramImportService")
+            }
         }
 
         let existingSessions = (try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []
@@ -338,13 +435,14 @@ enum ProgramImportService {
         }
 
         var createdExercises = 0
+        var created: [WorkoutSession] = []
         var imported = 0
         var skipped = 0
         /// Lift id → the file's machine step in pounds. Last mention wins.
         var increments: [UUID: Double] = [:]
 
         // File order is the queue. Same dayType twice in a week stays two sessions.
-        for (index, payload) in sessions.enumerated() {
+        for payload in sessions {
             if existingIDs.contains(payload.id) {
                 skipped += 1
                 continue
@@ -359,7 +457,7 @@ enum ProgramImportService {
             session.notes = payload.notes ?? ""
             session.isCompleted = false
             session.planStatus = .planned
-            session.planOrder = index
+            session.planOrder = orderBase + imported
             session.followsSessionRoster = true
             session.trainingBlock = block
             ExplicitPersistentID.pin(payload.id, assign: { session.id = $0 }) {
@@ -413,7 +511,15 @@ enum ProgramImportService {
             }
 
             existingIDs.insert(payload.id)
+            created.append(session)
             imported += 1
+        }
+
+        // Replace: the file takes the front, the waiting rest follows in its old order.
+        if mode == .replaceNext, imported > 0 {
+            for (position, session) in (created + tail).enumerated() {
+                session.planOrder = position
+            }
         }
 
         if imported == 0 {
@@ -429,7 +535,8 @@ enum ProgramImportService {
             createdExerciseCount: createdExercises,
             skippedDuplicateSessionCount: skipped,
             machineStepsSet: steps.set,
-            machineStepsKept: steps.kept
+            machineStepsKept: steps.kept,
+            replacedCount: replaced
         )
         return ProgramImportResult(blockID: block.id, summary: summary)
     }

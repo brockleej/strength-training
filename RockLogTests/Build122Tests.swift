@@ -152,7 +152,7 @@ final class Build122Tests: RockLogStoreTestCase {
         XCTAssertEqual(StackProfileStore.resolved(exerciseID: leg.id, in: container.mainContext)?.step, 15)
         XCTAssertEqual(StackProfileStore.resolved(exerciseID: ham.id, in: container.mainContext)?.step, 10)
         XCTAssertEqual(StackProfileStore.resolved(exerciseID: leg.id, in: container.mainContext)?.origin, .typed)
-        XCTAssertTrue(ProgramImportService.resultMessage(summary: result.summary, replacedSplit: false)
+        XCTAssertTrue(ProgramImportService.resultMessage(summary: result.summary, mode: .addToEnd)
             .contains("Machine steps set for 2 lifts"))
     }
 

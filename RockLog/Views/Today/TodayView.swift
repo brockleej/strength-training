@@ -142,6 +142,8 @@ struct TodayView: View {
         .onAppear { resyncDaySelection() }
         .onChange(of: completedSessions.count) { _, _ in resyncDaySelection() }
         .onChange(of: unusedPlannedSessions.count) { _, _ in resyncDaySelection() }
+        // Replace can swap the next workout without changing the count.
+        .onChange(of: nextUnusedPlanned?.id) { _, _ in resyncDaySelection() }
         .onChange(of: workoutVM.suspendedSession?.id) { _, _ in resyncDaySelection() }
         .task {
             await todayVM.fetchLastDurations(

@@ -1,5 +1,22 @@
 # TestFlight — What to Test
 
+## 1.2.5 (1) — not uploaded yet (plain text, no emoji)
+
+```
+What's new in 1.2.5: Opening a planned-workout file, like a hotel workout, now asks one question. Replace my next workout swaps it in for your next planned workout (or your next few, if the file has several), and everything after stays in order. Add to the end of my plan puts the file after your whole plan instead of in front of it. The extra "Also change your weekly days?" question and the Start this block today and Replace upcoming planned days buttons are gone. Your history and your split are never changed.
+
+Please try:
+1) With planned workouts waiting, open a one-workout file. The alert should say Add 1 workout from this file? and name your next workout. Tap Replace my next workout. The new workout should be next, and the rest should stay in the same order.
+2) Open a file with several workouts. The alert should say how many and list the workouts it replaces. Tap Replace my next workouts and check the order.
+3) Open a file and tap Add to the end of my plan. The new workouts should come after everything already planned, in the file's order.
+4) Open a file and tap Cancel. Nothing should change.
+5) With nothing planned, open a file. The alert should name your next split days. Replace, then check Programs: your split days should be the same as before.
+6) In Settings, Restore from backup, pick a planned-workout file. You should see the same alert.
+Take a screenshot of anything that looks off.
+```
+
+---
+
 ## 1.2.4 (1) — not uploaded yet (plain text, no emoji)
 
 ```

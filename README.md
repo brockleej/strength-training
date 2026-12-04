@@ -263,7 +263,16 @@ Current builds for the internal groups (Lee Only and Friends):
 - **1.2.1 (2)** — patch on `cursor/rocklog-1.2`. Marketing version in the RockLog target is 1.2.1, build 2 (build 1 was never uploaded). Uploaded by hand Nov 14, 2026 to Lee Only; the Friends group received it automatically.
 - **1.2.2 (1)** — on branch `cursor/rocklog-1.2.2`, built on top of 1.2.1. Uploaded by hand Nov 26, 2026; Friends and Lee Only have it.
 - **1.2.3 (1)** — on branch `cursor/rocklog-slim`, built on top of 1.2.2. Marketing version 1.2.3, build 1. Uploaded by hand Nov 29, 2026 to the Friends group.
-- **1.2.4 (1)** — on branch `cursor/rocklog-slim`, built on top of 1.2.3. Marketing version 1.2.4, build 1 (app and rest widget). Not uploaded yet; waiting for Lee's OK.
+- **1.2.4 (1)** — on branch `cursor/rocklog-slim`, built on top of 1.2.3. Marketing version 1.2.4, build 1 (app and rest widget). Uploaded by hand Nov 30, 2026 to the Friends group.
+- **1.2.5 (1)** — on branch `cursor/rocklog-import-replace`, built on top of 1.2.4 (`5fa4829`). Marketing version 1.2.5, build 1 (app and rest widget). Local commit only; not pushed and not uploaded. Waiting for Lee's OK.
+
+### What's new in 1.2.5
+
+From Lee's hotel-workout report (Dec 3, 2026):
+
+- **One question when you open a planned-workout file.** The alert says **Add N workouts from this file?** (N is counted from the file) and names what it would replace. **Replace my next workout (Legs)** or **Replace my next N workouts** swaps the next N waiting workouts for the file's, and everything after them stays in order. If nothing is waiting it names your next N split days. **Add to the end of my plan** puts the file after everything already planned. **Cancel** changes nothing.
+- **Add no longer jumps the line.** In 1.2.4 a file added on top of waiting workouts started its order at zero again, so a new workout could land in front of the next one. Added files now go after the plan, as one block.
+- **Gone:** the second "Also change your weekly days?" question, **Start this block today**, and **Replace upcoming planned days**. Opening a file never changes your split or your History. Settings and Programs use the same alert.
 
 ### What's new in 1.2.4
 

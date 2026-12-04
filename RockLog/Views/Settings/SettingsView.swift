@@ -19,12 +19,7 @@ struct SettingsView: View {
         cancelTitle: "Cancel"
     )
     @State private var showRestoreConfirmation = false
-    @State private var pendingProgram: ProgramDocument?
-    @State private var pendingProgramPrompt = ProgramImportService.addPlanPrompt(sessionCount: 1, weekCount: 1)
-    @State private var showProgramConfirmation = false
-    @State private var pendingReplaceSplitDocument: ProgramDocument?
-    @State private var pendingReplaceSplitSummary: ProgramImportSummary?
-    @State private var showReplaceSplitConfirm = false
+    @State private var pendingProgramImport: PendingProgramImport?
     @State private var pendingSplitDocument: ProgramDocument?
     @State private var showImportSplitConfirm = false
     @State private var showKeepPlannedAfterSplitConfirm = false
@@ -68,53 +63,15 @@ struct SettingsView: View {
 
     var body: some View {
         settingsStack
-            .alert(
-                pendingProgramPrompt.title,
-                isPresented: $showProgramConfirmation
-            ) {
-                Button(pendingProgramPrompt.cancelTitle, role: .cancel) {
-                    pendingProgram = nil
+            .programImportAlert(pending: $pendingProgramImport) { result, mode in
+                switch result {
+                case .success(let imported):
+                    successMessage = ProgramImportService.resultMessage(summary: imported.summary, mode: mode)
+                    showSuccess = true
+                case .failure(let error):
+                    errorMessage = error.localizedDescription
+                    showError = true
                 }
-                Button(pendingProgramPrompt.confirmTitle) {
-                    if let document = pendingProgram {
-                        performProgramImport(document, shiftStartToToday: false)
-                    }
-                    pendingProgram = nil
-                }
-                Button(ProgramImportService.replaceUnusedPlanTitle, role: .destructive) {
-                    if let document = pendingProgram {
-                        performProgramImport(
-                            document,
-                            shiftStartToToday: false,
-                            replaceUnusedPlan: true
-                        )
-                    }
-                    pendingProgram = nil
-                }
-                Button(ProgramImportService.startThisBlockTodayTitle) {
-                    if let document = pendingProgram {
-                        performProgramImport(document, shiftStartToToday: true)
-                    }
-                    pendingProgram = nil
-                }
-            } message: {
-                Text(pendingProgramPrompt.message)
-            }
-            .alert(
-                ProgramImportService.useThisSplitTitle,
-                isPresented: $showReplaceSplitConfirm
-            ) {
-                Button(ProgramImportService.keepCurrentSplitTitle, role: .cancel) {
-                    finishProgramImport(replacedSplit: false)
-                }
-                Button(ProgramImportService.useThisSplitConfirmTitle) {
-                    if let document = pendingReplaceSplitDocument {
-                        ProgramImportService.replaceSplit(from: document, context: modelContext)
-                    }
-                    finishProgramImport(replacedSplit: true)
-                }
-            } message: {
-                Text(ProgramImportService.replaceSplitMessage())
             }
             .alert(
                 ProgramImportService.importSplitTitle,
@@ -912,9 +869,10 @@ struct SettingsView: View {
                 let data = try Data(contentsOf: url)
                 switch try IncomingRockLogFile.parse(data) {
                 case .program(let document):
-                    pendingProgram = document
-                    pendingProgramPrompt = ProgramImportService.summarize(document).confirmationPrompt
-                    showProgramConfirmation = true
+                    pendingProgramImport = PendingProgramImport(
+                        document: document,
+                        prompt: ProgramImportService.importPrompt(for: document, context: modelContext)
+                    )
                 case .split(let document):
                     pendingSplitDocument = document
                     showImportSplitConfirm = true
@@ -966,45 +924,6 @@ struct SettingsView: View {
             removedUnusedPlan: removedUnusedPlan
         )
         showSuccess = true
-    }
-
-    private func performProgramImport(
-        _ document: ProgramDocument,
-        shiftStartToToday: Bool,
-        replaceUnusedPlan: Bool = false
-    ) {
-        do {
-            let result = try ProgramImportService.importDocument(
-                document,
-                context: modelContext,
-                shiftingStartTo: shiftStartToToday ? Calendar.current.startOfDay(for: .now) : nil,
-                replaceUnusedPlan: replaceUnusedPlan
-            )
-            pendingReplaceSplitDocument = document
-            pendingReplaceSplitSummary = result.summary
-            // Next run loop so this alert can replace the import confirm.
-            Task { @MainActor in
-                showReplaceSplitConfirm = true
-            }
-        } catch {
-            errorMessage = error.localizedDescription
-            showError = true
-        }
-    }
-
-    private func finishProgramImport(replacedSplit: Bool) {
-        let summary = pendingReplaceSplitSummary
-        pendingReplaceSplitDocument = nil
-        pendingReplaceSplitSummary = nil
-        guard let summary else { return }
-        let message = ProgramImportService.resultMessage(
-            summary: summary,
-            replacedSplit: replacedSplit
-        )
-        Task { @MainActor in
-            successMessage = message
-            showSuccess = true
-        }
     }
 
     private func performRestore(data: Data) {

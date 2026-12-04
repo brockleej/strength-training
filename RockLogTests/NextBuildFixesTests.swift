@@ -195,30 +195,31 @@ final class NextBuildFixesTests: XCTestCase {
 
     /// Regression (t278u): a one-day file said "Add 1 week of planned workouts".
     func test_regression_oneDayFile_saysOneWorkout_notOneWeek() {
-        let prompt = ProgramImportSummary(
-            blockName: "Synthetic", sessionCount: 1, weekCount: 1,
-            createdExerciseCount: 0, skippedDuplicateSessionCount: 0
-        ).confirmationPrompt
-        XCTAssertTrue(prompt.message.contains("1 workout"), prompt.message)
+        let prompt = ProgramImportService.importPrompt(count: 1, upcoming: ["Legs"], fromPlan: true)
+        XCTAssertEqual(prompt.title, "Add 1 workout from this file?")
+        XCTAssertFalse(prompt.title.localizedCaseInsensitiveContains("week"), prompt.title)
         XCTAssertFalse(prompt.message.localizedCaseInsensitiveContains("week"), prompt.message)
         XCTAssertEqual(ProgramImportService.planAmount(sessionCount: 4, weekCount: 1), "4 workouts")
         XCTAssertEqual(ProgramImportService.planAmount(sessionCount: 24, weekCount: 8), "24 workouts over 8 weeks")
     }
 
     func test_importButtons_arePlainAndSafe() {
-        let prompt = ProgramImportService.addPlanPrompt(sessionCount: 3, weekCount: 1)
-        XCTAssertEqual(prompt.confirmTitle, "Add to my plan")
+        let prompt = ProgramImportService.importPrompt(count: 3, upcoming: ["Legs", "Push", "Pull"], fromPlan: true)
+        XCTAssertEqual(prompt.replaceTitle, "Replace my next 3 workouts")
+        XCTAssertEqual(prompt.addTitle, "Add to the end of my plan")
         XCTAssertEqual(prompt.cancelTitle, "Cancel")
-        XCTAssertEqual(ProgramImportService.replaceUnusedPlanTitle, "Replace upcoming planned days")
         XCTAssertEqual(ProgramImportService.importSplitConfirmTitle, "Replace my split")
         XCTAssertEqual(ProgramImportService.importSplitCancelTitle, "Cancel")
-        for text in [prompt.message, ProgramImportService.replaceSplitMessage(), ProgramImportService.importSplitMessage()] {
-            XCTAssertTrue(text.contains("History"), text)
+        for text in [prompt.message, prompt.title, prompt.replaceTitle, prompt.addTitle, ProgramImportService.importSplitMessage()] {
             XCTAssertFalse(text.localizedCaseInsensitiveContains("unused"), text)
             XCTAssertFalse(text.localizedCaseInsensitiveContains("block"), text)
         }
+        XCTAssertTrue(ProgramImportService.importSplitMessage().contains("History"))
         let summary = ProgramImportSummary(blockName: "S", sessionCount: 1, weekCount: 1, createdExerciseCount: 0, skippedDuplicateSessionCount: 0)
-        XCTAssertEqual(ProgramImportService.resultMessage(summary: summary, replacedSplit: false), "Added 1 workout to your plan. Your history is unchanged.")
+        XCTAssertEqual(
+            ProgramImportService.resultMessage(summary: summary, mode: .addToEnd),
+            "Added 1 workout to the end of your plan. Your history is unchanged."
+        )
     }
 
     // MARK: Item 9 — Units copy

@@ -234,7 +234,7 @@ Assigning a lift to Push (and maybe Legs) is what makes it show on Today and on 
 
 Day order and which days exist are **Settings → Edit training split**. You can swipe extra days off; the last day stays so Today still has something to start. The list of lifts *on* a day is Exercises, **Edit [Day] list** on Today, or **Reorder / edit day plan** on the workout overview. That reorder changes the day plan for next time. It does not keep a separate order just for today.
 
-When you add a planned-workout file, RockLog asks **Use this as your training split?** You can choose **Use this split** or **Keep my current split**. Edit training split does not show that choice again later. The preset list (Push / Pull / Legs and the others) is a different action: it replaces your days, then asks for starter lifts or empty days.
+Opening a planned-workout file never changes your training split. To change the split from a file, use **Import training split**. The preset list (Push / Pull / Legs and the others) is a different action: it replaces your days, then asks for starter lifts or empty days.
 
 ---
 
@@ -277,15 +277,15 @@ Use this for safekeeping or another device. Do not restore a `.rocklogcoach` fil
 
 ### Planned workouts
 
-A planned-workout file (`.rocklogprogram` or a JSON whose format is `rocklog.program`) adds upcoming days with the target sets already filled in. It does **not** replace your history. After you add the file, RockLog asks if you want to **use this as your training split** (days + lifts on each day). **Keep my current split** leaves Today’s days as they are.
+A planned-workout file (`.rocklogprogram` or a JSON whose format is `rocklog.program`) adds upcoming days with the target sets already filled in. It does **not** replace your history. RockLog asks one question and never changes your training split.
 
 - **Settings → Add planned workouts**, or open the file from Files / a share sheet.
-- Confirm **Add workouts**. Then choose **Use this split** or **Keep my current split**. That question is asked when you add the file. Edit training split does not offer it again afterward.
-- The file is a queue — missed gym days stay next up. **Start this block today** is optional (slides every date); you do not need it for rolling-on-train.
+- The alert says **Add N workouts from this file?** and names the next N workouts it would replace. **Replace my next workout** (or **Replace my next N workouts**) swaps them for the file's workouts and keeps everything after in order. **Add to the end of my plan** puts the file after everything already planned. **Cancel** changes nothing. If nothing is waiting, the alert names your next N split days.
+- The file is a queue — missed gym days stay next up.
 - **Settings → Import training split** uses the same kind of file with a split format. It replaces days and lifts. It does not add a planned list. If a plan is still waiting, choose **Keep remaining planned workouts** or **Remove leftover plan**. History stays.
 - **Settings → Instructions for AI** shares one file you can hand to a chatbot if you want it to write a plan or a split. You do not need it to train.
 - **Settings → Remove unused planned workouts** deletes planned days you have not started. Finished workouts stay in History.
-- **Settings → Add planned workouts** again: **Add** keeps leftover planned days. **Replace unused plan** swaps them. History stays.
+- A hotel or travel file: open it and choose **Replace my next workout** to use it instead of your next planned day. History stays.
 - Today shows **Next up: Lower** (or whatever is first unused). Start that day to load those ramps and work sets — not every lift on the day plan. Two Lowers in one week can be different (deadlift first, Romanian later).
 - Starting a different day leaves the queue alone.
 - A missed calendar day is not saved as a finished workout. History uses the day you actually trained.
