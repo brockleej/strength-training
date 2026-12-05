@@ -264,7 +264,7 @@ Current builds for the internal groups (Lee Only and Friends):
 - **1.2.2 (1)** — on branch `cursor/rocklog-1.2.2`, built on top of 1.2.1. Uploaded by hand Nov 26, 2026; Friends and Lee Only have it.
 - **1.2.3 (1)** — on branch `cursor/rocklog-slim`, built on top of 1.2.2. Marketing version 1.2.3, build 1. Uploaded by hand Nov 29, 2026 to the Friends group.
 - **1.2.4 (1)** — on branch `cursor/rocklog-slim`, built on top of 1.2.3. Marketing version 1.2.4, build 1 (app and rest widget). Uploaded by hand Nov 30, 2026 to the Friends group.
-- **1.2.5 (1)** — on branch `cursor/rocklog-import-replace`, built on top of 1.2.4 (`5fa4829`). Marketing version 1.2.5, build 1 (app and rest widget). Local commit only; not pushed and not uploaded. Waiting for Lee's OK.
+- **1.2.5 (1)** — on branch `cursor/rocklog-mig26`, built on top of 1.2.4 (`5fa4829`). Marketing version 1.2.5, build 1 (app and rest widget). Includes the 1.2.5 import dialog plus the iOS 26 store-open fix. Uploaded by hand Dec 5, 2026 to the Friends group.
 
 ### What's new in 1.2.5
 

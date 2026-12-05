@@ -1,9 +1,9 @@
 # TestFlight — What to Test
 
-## 1.2.5 (1) — not uploaded yet (plain text, no emoji)
+## 1.2.5 (1) — pasted Dec 5, 2026 (plain text, no emoji)
 
 ```
-What's new in 1.2.5: Opening a planned-workout file, like a hotel workout, now asks one question. Replace my next workout swaps it in for your next planned workout (or your next few, if the file has several), and everything after stays in order. Add to the end of my plan puts the file after your whole plan instead of in front of it. The extra "Also change your weekly days?" question and the Start this block today and Replace upcoming planned days buttons are gone. Your history and your split are never changed.
+What's new in 1.2.5: Opening a planned-workout file, like a hotel workout, now asks one question. Replace my next workout swaps it in for your next planned workout (or your next few, if the file has several), and everything after stays in order. Add to the end of my plan puts the file after your whole plan. The extra 'Also change your weekly days?' question is gone. Your history and your split are never changed. Also fixes a problem where RockLog could fail to open your saved workouts on iOS 26.
 
 Please try:
 1) With planned workouts waiting, open a one-workout file. The alert should say Add 1 workout from this file? and name your next workout. Tap Replace my next workout. The new workout should be next, and the rest should stay in the same order.
