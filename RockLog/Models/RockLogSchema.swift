@@ -340,8 +340,9 @@ nonisolated enum RockLogMigrationPlan: SchemaMigrationPlan {
             )
         } catch let planned {
             let ns = planned as NSError
-            // Only "unknown coordinator model version" (a V2 dev store not in the plan)
-            // falls back to inferred lightweight migration. Every other error is rethrown.
+            // Only "unknown coordinator model version" (a V2 dev store not in the plan; on
+            // iOS 26 it arrives as loadIssueModelContainer) falls back to inferred
+            // lightweight migration. Every other error is rethrown.
             guard isUnknownModelVersion(planned) else {
                 throw planned
             }
@@ -365,14 +366,21 @@ nonisolated enum RockLogMigrationPlan: SchemaMigrationPlan {
         return ModelConfiguration(schema: schema, cloudKitDatabase: database)
     }
 
-    /// True only for Core Data 134504 ("Cannot use staged migration with an unknown
-    /// model version"). SwiftData surfaces that one as SwiftDataError
-    /// .unknownDataStoreSchema with no underlying NSError, so both forms count.
+    /// True when the planned open failed because the store's model version is not in
+    /// the plan (a V2 dev store). The same failure surfaces three ways:
+    /// - iOS 27: Core Data 134504 ("Cannot use staged migration with an unknown model
+    ///   version"), or SwiftDataError.unknownDataStoreSchema.
+    /// - iOS 26.x: SwiftDataError.loadIssueModelContainer, with no underlying NSError
+    ///   and no schema detail (the 134504 text is only in the Core Data log).
+    /// Every case only triggers a second open WITHOUT the plan. That open is
+    /// inferred lightweight migration. If it fails too, `openContainer` rethrows the
+    /// original error and deletes nothing, so a broader match cannot lose data.
     nonisolated static func isUnknownModelVersion(_ error: Error) -> Bool {
         let ns = error as NSError
         if ns.domain == NSCocoaErrorDomain && ns.code == unknownModelVersionCode { return true }
         if let swiftData = error as? SwiftDataError {
-            return String(describing: swiftData).contains("unknownDataStoreSchema")
+            let text = String(describing: swiftData)
+            return text.contains("unknownDataStoreSchema") || text.contains("loadIssueModelContainer")
         }
         return false
     }

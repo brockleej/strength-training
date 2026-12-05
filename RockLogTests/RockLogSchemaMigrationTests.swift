@@ -199,6 +199,47 @@ final class RockLogSchemaMigrationTests: XCTestCase {
         XCTAssertEqual(try second.mainContext.fetchCount(FetchDescriptor<WorkoutSession>()), 1)
     }
 
+    /// Regression (iOS 26.5): the planned open of a V2 store throws
+    /// SwiftDataError.loadIssueModelContainer there, not 134504 or
+    /// unknownDataStoreSchema, so the fallback was skipped and the store did not open.
+    /// This captures the REAL error the running OS throws and requires the filter to
+    /// accept it, so it fails on any OS where the filter and the OS disagree.
+    func test_regression_realPlannedOpenErrorOfV2Store_isAcceptedByFallbackFilter() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rocklog-v2-realerr-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("RockLog.store")
+        try writeVersionedV2Workout(url: url, exerciseID: UUID(), setID: UUID())
+        let schema = Schema(versionedSchema: RockLogSchemaV3.self)
+        let config = ModelConfiguration("realerr-\(UUID().uuidString)", schema: schema, url: url, cloudKitDatabase: .none)
+        do {
+            _ = try ModelContainer(for: schema, migrationPlan: RockLogMigrationPlan.self, configurations: [config])
+            throw XCTSkip("This OS opens a V2 store through the plan, so there is no error to classify.")
+        } catch let error where !(error is XCTSkip) {
+            let ns = error as NSError
+            XCTAssertTrue(
+                RockLogMigrationPlan.isUnknownModelVersion(error),
+                "Fallback filter rejected the real error: \(type(of: error)) \(ns.domain)/\(ns.code) \(String(describing: error))"
+            )
+        }
+    }
+
+    /// The fallback must not delete or alter a store it cannot open. Synthetic bytes.
+    func test_regression_unopenableStore_throwsAndLeavesFileUntouched() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("rocklog-garbage-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("RockLog.store")
+        let junk = Data((0..<4096).map { UInt8(truncatingIfNeeded: $0 &* 31) })
+        try junk.write(to: url)
+        XCTAssertThrowsError(try open(schema: Schema(versionedSchema: RockLogSchemaV3.self), url: url, migrationPlan: true))
+        container = nil
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        XCTAssertEqual(try Data(contentsOf: url), junk)
+    }
+
     func test_fallbackFilter_acceptsOnly134504() {
         XCTAssertTrue(RockLogMigrationPlan.isUnknownModelVersion(NSError(domain: NSCocoaErrorDomain, code: 134504)))
         XCTAssertFalse(RockLogMigrationPlan.isUnknownModelVersion(NSError(domain: NSCocoaErrorDomain, code: 134110)))
