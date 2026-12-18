@@ -127,7 +127,7 @@ Use `PreviewSampleData` (in `Utilities/`) for all SwiftUI previews that require 
 
 ## App Icon
 
-The icon source is `RockLog/RockLog.icon/` (Apple Icon Composer bundle). Xcode compiles `.icon` bundles directly. To edit the icon, open the `.icon` bundle in Icon Composer and save; the next build picks it up automatically.
+The build setting `ASSETCATALOG_COMPILER_APPICON_NAME` is `AppIcon`. That asset catalog image is the primary Home Screen icon (orange on slate). Denim, pale blue-grey, green, and reddish are alternate icons in the same catalog (`AppIconDenim`, `AppIconPale`, `AppIconGreen`, `AppIconReddish`). `RockLog.icon` is kept in the repo as Icon Composer source for the orange artwork and is excluded from the RockLog target so it does not replace those catalog icons.
 
 ## Git Conventions
 

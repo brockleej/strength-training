@@ -6,6 +6,68 @@
 	<false/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
+	<key>CFBundleIcons</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconName</key>
+			<string>AppIcon</string>
+		</dict>
+		<key>CFBundleAlternateIcons</key>
+		<dict>
+			<key>AppIconDenim</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>AppIconDenim</string>
+			</dict>
+			<key>AppIconPale</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>AppIconPale</string>
+			</dict>
+			<key>AppIconGreen</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>AppIconGreen</string>
+			</dict>
+			<key>AppIconReddish</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>AppIconReddish</string>
+			</dict>
+		</dict>
+	</dict>
+	<key>CFBundleIcons~ipad</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconName</key>
+			<string>AppIcon</string>
+		</dict>
+		<key>CFBundleAlternateIcons</key>
+		<dict>
+			<key>AppIconDenim</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>AppIconDenim</string>
+			</dict>
+			<key>AppIconPale</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>AppIconPale</string>
+			</dict>
+			<key>AppIconGreen</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>AppIconGreen</string>
+			</dict>
+			<key>AppIconReddish</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>AppIconReddish</string>
+			</dict>
+		</dict>
+	</dict>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

@@ -18,7 +18,7 @@ final class UpliftTokensTests: XCTestCase {
     }
 
     func test_hexInit_parsesRGBChannels() {
-        let c = components(of: Color(hex: 0x5AB8F5))   // accent ice
+        let c = components(of: Color(hex: 0x5AB8F5))   // hex parser sample; not a theme accent
         XCTAssertEqual(c.r, 90 / 255, accuracy: 0.001)
         XCTAssertEqual(c.g, 184 / 255, accuracy: 0.001)
         XCTAssertEqual(c.b, 245 / 255, accuracy: 0.001)

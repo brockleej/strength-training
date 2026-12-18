@@ -212,6 +212,9 @@ struct SettingsView: View {
 
     @ViewBuilder
     private var settingsHub: some View {
+        settingsLink("Appearance", systemImage: "paintpalette", id: AccessibilityID.settingsAppearance) {
+            AppearanceSettingsView()
+        }
         settingsLink("Workout defaults", systemImage: "timer", id: AccessibilityID.settingsWorkoutDefaults) {
             List { upperSettings }
                 .settingsPage("Workout defaults")

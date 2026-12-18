@@ -141,6 +141,8 @@ enum UITestLaunch {
         let arguments = ProcessInfo.processInfo.arguments
         let unit = massUnit(arguments: arguments)
         defaults.set(unit.rawValue, forKey: MassUnitPreferences.key)
+        // Leave appColorTheme and appIconChoice alone. A relaunch-keep launch
+        // must still see the Appearance choice from the previous process.
         MassUnitPreferences.useIsolatedUnit(unit)
         defaults.set(
             restTimerEnabled(arguments: arguments),

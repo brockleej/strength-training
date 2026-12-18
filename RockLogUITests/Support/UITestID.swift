@@ -26,6 +26,10 @@ enum UITestID {
     static let activeWorkoutBar = "workout.activeBar"
     static let screenClose = "screen.close"
     static let programsSchedule = "programs.schedule"
+    static let settingsAppearance = "settings.appearance"
+    static let settingsAppearancePage = "settings.appearance.page"
+    static func settingsTheme(_ raw: String) -> String { "settings.theme.\(raw)" }
+    static func settingsIcon(_ raw: String) -> String { "settings.icon.\(raw)" }
     static let settingsWorkoutDefaults = "settings.workoutDefaults"
     static let settingsGyms = "settings.gyms"
     static let settingsDataBackup = "settings.dataBackup"

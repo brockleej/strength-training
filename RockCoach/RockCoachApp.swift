@@ -7,6 +7,7 @@ struct RockCoachApp: App {
     @State private var storeError: String?
     @State private var storeAttempt = 0
     @State private var inbox = ImportInbox.shared
+    @State private var appearance = CoachAppearanceStore.shared
 
     var body: some Scene {
         WindowGroup {
@@ -42,8 +43,9 @@ struct RockCoachApp: App {
                 }
             }
             .preferredColorScheme(.dark)
-            .tint(Color.coach.accent)
+            .tint(appearance.theme.accent)
             .background(Color.coach.bg.ignoresSafeArea())
+            .task { await appearance.applyStoredIcon() }
         }
     }
 

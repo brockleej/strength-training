@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var healthKitService = HealthKitWorkoutService()
     @State private var cloudKitSyncService = CloudKitSyncService()
     @State private var selectedTab = "workout"
+    @State private var appearance = AppAppearanceStore.shared
     /// Tabs that already have a real view. The set only grows, so leaving a
     /// tab keeps its scroll position and navigation stack. Store replacement
     /// resets it because that tears the TabView down.
@@ -81,8 +82,9 @@ struct ContentView: View {
     private var chrome: some View {
         rootContent
         .modifier(UITestDynamicTypeModifier())
-        .tint(Color.uplift.accent)
+        .tint(appearance.theme.accent)
         .preferredColorScheme(FixedSettings.colorScheme)
+        .task { await appearance.applyStoredIcon() }
         .fullScreenCover(isPresented: Binding(
             get: { workoutViewModel != nil && !hasCompletedFirstRun },
             set: { if !$0 { hasCompletedFirstRun = true } }
@@ -208,24 +210,28 @@ struct ContentView: View {
         let shown = builtTabs.including(selectedTab)
         return TabView(selection: $selectedTab) {
             WorkoutTabView(viewModel: vm)
+                .id(appearance.theme)
                 .tabItem { Label("Workout", systemImage: "dumbbell") }
                 .tag("workout")
                 .accessibilityIdentifier(AccessibilityID.appRoot)
             tab("history", built: shown) {
                 HistoryListView(workoutVM: vm)
             }
+            .id(appearance.theme)
             .activeWorkoutBar(vm)
             .tabItem { Label("History", systemImage: "clock") }
             .tag("history")
             tab("progress", built: shown) {
                 ProgressDashboardView()
             }
+            .id(appearance.theme)
             .activeWorkoutBar(vm)
             .tabItem { Label("Progress", systemImage: "chart.line.uptrend.xyaxis") }
             .tag("progress")
             tab("exercises", built: shown) {
                 ExerciseLibraryView()
             }
+            .id(appearance.theme)
             .activeWorkoutBar(vm)
             .tabItem { Label("Exercises", systemImage: "list.bullet") }
             .tag("exercises")
