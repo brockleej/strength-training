@@ -239,15 +239,7 @@ final class ProgramImportReplaceTests: RockLogStoreTestCase {
     }
 
     func test_removedAlertCopy_isGone() throws {
-        let path = #filePath.replacingOccurrences(
-            of: "RockLogTests/ProgramImportReplaceTests.swift",
-            with: "RockLog/Services/ProgramImportService.swift"
-        )
-        // The simulator on Xcode Cloud cannot read the Mac checkout path baked into #filePath.
-        guard FileManager.default.isReadableFile(atPath: path) else {
-            throw XCTSkip("ProgramImportService.swift is not visible from this test host")
-        }
-        let source = try String(contentsOfFile: path, encoding: .utf8)
+        let source = try CheckedSource.text("RockLog/Services/ProgramImportService.swift")
         for gone in ["Start this block today", "Replace upcoming planned days", "Also change your weekly days?", "Use these days"] {
             XCTAssertFalse(source.contains(gone), gone)
         }
@@ -337,5 +329,27 @@ final class ProgramImportReplaceTests: RockLogStoreTestCase {
                 sessions: sessions
             )
         )
+    }
+}
+
+/// Reads a repo source file for a guard test. The simulator on Xcode Cloud
+/// cannot see the checkout, so the same file is also copied into the test bundle.
+enum CheckedSource {
+    static func text(_ repoRelative: String, testFile: String = #filePath) throws -> String {
+        var directory = URL(fileURLWithPath: testFile).deletingLastPathComponent()
+        for _ in 0..<8 {
+            let candidate = directory.appendingPathComponent(repoRelative)
+            if FileManager.default.fileExists(atPath: candidate.path) {
+                return try String(contentsOf: candidate, encoding: .utf8)
+            }
+            directory.deleteLastPathComponent()
+        }
+        let name = (repoRelative as NSString).lastPathComponent
+        let base = (name as NSString).deletingPathExtension
+        let ext = (name as NSString).pathExtension
+        if let bundled = Bundle(for: ProgramImportReplaceTests.self).url(forResource: base, withExtension: ext) {
+            return try String(contentsOf: bundled, encoding: .utf8)
+        }
+        throw CocoaError(.fileReadNoSuchFile, userInfo: [NSFilePathErrorKey: repoRelative])
     }
 }

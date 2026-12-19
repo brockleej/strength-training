@@ -785,6 +785,7 @@
 				5DE70D93BE9A110F2AA78985 /* Sources */,
 				F422C1724F6C789090E94266 /* Frameworks */,
 				8A5E13949A31DEAA593F581B /* Resources */,
+				SRCGRD03COPYSCRIPT /* Copy source guards */,
 			);
 			buildRules = (
 			);
@@ -918,6 +919,27 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		SRCGRD03COPYSCRIPT /* Copy source guards */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/RockLog/Services/ProgramImportService.swift",
+				"$(SRCROOT)/RockLog/Services/Optimization/CircuitPlan.swift",
+			);
+			name = "Copy source guards";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(WRAPPER_NAME)/ProgramImportService.swift",
+				"$(TARGET_BUILD_DIR)/$(WRAPPER_NAME)/CircuitPlan.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nDEST=\"${TARGET_BUILD_DIR}/${WRAPPER_NAME}\"\nmkdir -p \"$DEST\"\ncp \"${SRCROOT}/RockLog/Services/ProgramImportService.swift\" \"$DEST/ProgramImportService.swift\"\ncp \"${SRCROOT}/RockLog/Services/Optimization/CircuitPlan.swift\" \"$DEST/CircuitPlan.swift\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		00CE090325A5AAB105899A68 /* Sources */ = {
