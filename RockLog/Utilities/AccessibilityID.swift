@@ -115,6 +115,7 @@ enum AccessibilityID {
 
     static let settingsAppearance = "settings.appearance"
     static let settingsAppearancePage = "settings.appearance.page"
+    static let settingsAppearanceSummary = "settings.appearance.summary"
     static func settingsTheme(_ raw: String) -> String { "settings.theme.\(raw)" }
     static func settingsIcon(_ raw: String) -> String { "settings.icon.\(raw)" }
     static let settingsWorkoutDefaults = "settings.workoutDefaults"

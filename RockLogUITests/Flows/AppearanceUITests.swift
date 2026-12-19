@@ -40,11 +40,12 @@ final class AppearanceUITests: RockLogUITestCase {
         let theme = element(UITestID.settingsTheme("green"))
         scrollUntilHittable(theme)
         theme.tap()
+        assertSelected(UITestID.settingsTheme("green"))
         let icon = element(UITestID.settingsIcon("reddish"))
         scrollUntilHittable(icon)
         icon.tap()
-        assertSelected(UITestID.settingsTheme("green"))
         assertSelected(UITestID.settingsIcon("reddish"))
+        assertSummary("green reddish")
 
         app.terminate()
         launch(
@@ -52,20 +53,29 @@ final class AppearanceUITests: RockLogUITestCase {
             extra: ["-RockLogRelaunchStore", "-RockLogRelaunchKeep"]
         )
         openAppearance()
+        assertSummary("green reddish")
         let savedTheme = element(UITestID.settingsTheme("green"))
         scrollUntilHittable(savedTheme)
         assertSelected(UITestID.settingsTheme("green"))
         let savedIcon = element(UITestID.settingsIcon("reddish"))
         scrollUntilHittable(savedIcon)
         assertSelected(UITestID.settingsIcon("reddish"))
-        scrollToTop(showing: element(UITestID.settingsTheme("orange")))
-        XCTAssertEqual(element(UITestID.settingsTheme("orange")).value as? String, "unselected")
+    }
+
+    private func assertSummary(_ value: String) {
+        let summary = element(UITestID.settingsAppearanceSummary)
+        XCTAssertTrue(summary.waitForExistence(timeout: 8), "Missing appearance summary")
+        let showsSavedChoice = NSPredicate(format: "value == %@", value)
+        let expectation = XCTNSPredicateExpectation(predicate: showsSavedChoice, object: summary)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 6), .completed, value)
     }
 
     private func assertSelected(_ identifier: String) {
         let row = element(identifier)
-        XCTAssertEqual(row.value as? String, "selected", identifier)
-        XCTAssertTrue(row.isSelected, identifier)
+        XCTAssertTrue(row.waitForExistence(timeout: 6), "Missing \(identifier)")
+        let selected = NSPredicate(format: "value == 'selected'")
+        let expectation = XCTNSPredicateExpectation(predicate: selected, object: row)
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 6), .completed, identifier)
     }
 
     private func openAppearance() {

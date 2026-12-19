@@ -9,6 +9,17 @@ struct AppearanceSettingsView: View {
     var body: some View {
         List {
             Section {
+                Text("\(appearance.theme.detail) · \(appearance.icon.detail)")
+                    .font(.uplift.text(15, weight: .semibold))
+                    .foregroundStyle(Color.uplift.fg)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityIdentifier(AccessibilityID.settingsAppearanceSummary)
+                    .accessibilityLabel("Current appearance")
+                    .accessibilityValue("\(appearance.theme.rawValue) \(appearance.icon.rawValue)")
+            }
+            .listRowBackground(Color.uplift.surface1)
+            Section {
                 ForEach(AppColorTheme.allCases) { theme in
                     choiceRow(
                         title: theme.title,
@@ -22,7 +33,6 @@ struct AppearanceSettingsView: View {
                 }
             } header: {
                 Text("Color")
-                    .accessibilityIdentifier(AccessibilityID.settingsAppearancePage)
             } footer: {
                 Text("The app stays dark. Orange, denim, pale blue-grey, green, and reddish change the accent.")
             }

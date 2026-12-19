@@ -239,10 +239,15 @@ final class ProgramImportReplaceTests: RockLogStoreTestCase {
     }
 
     func test_removedAlertCopy_isGone() throws {
-        let source = try String(contentsOfFile: #filePath.replacingOccurrences(
+        let path = #filePath.replacingOccurrences(
             of: "RockLogTests/ProgramImportReplaceTests.swift",
             with: "RockLog/Services/ProgramImportService.swift"
-        ), encoding: .utf8)
+        )
+        // The simulator on Xcode Cloud cannot read the Mac checkout path baked into #filePath.
+        guard FileManager.default.isReadableFile(atPath: path) else {
+            throw XCTSkip("ProgramImportService.swift is not visible from this test host")
+        }
+        let source = try String(contentsOfFile: path, encoding: .utf8)
         for gone in ["Start this block today", "Replace upcoming planned days", "Also change your weekly days?", "Use these days"] {
             XCTAssertFalse(source.contains(gone), gone)
         }

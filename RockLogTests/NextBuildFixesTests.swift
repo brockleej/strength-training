@@ -427,6 +427,10 @@ final class CircuitGapsTests: XCTestCase {
         // Source guard: the store's file never names the iCloud key-value store.
         let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("RockLog/Services/Optimization/CircuitPlan.swift")
+        // The simulator on Xcode Cloud cannot read the Mac checkout path baked into #filePath.
+        guard FileManager.default.isReadableFile(atPath: source.path) else {
+            throw XCTSkip("CircuitPlan.swift is not visible from this test host")
+        }
         let text = try String(contentsOf: source, encoding: .utf8)
         let code = text.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
         XCTAssertFalse(code.contains("NSUbiquitousKeyValueStore"))

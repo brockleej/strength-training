@@ -82,6 +82,11 @@ nonisolated enum AppDefaults {
         let suite = UserDefaults(suiteName: name)!
         if !keeps {
             suite.removePersistentDomain(forName: name)
+            #if DEBUG
+            if usesRelaunch {
+                AppearanceRelaunchMirror.reset()
+            }
+            #endif
         }
         let stores = Stores(local: suite, cloud: MemoryCloudStore(), suiteName: name)
         // The relaunch suite has to outlive terminate so the next keep-launch can read it.
