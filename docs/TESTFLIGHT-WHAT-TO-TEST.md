@@ -1,5 +1,20 @@
 # TestFlight — What to Test
 
+## 1.2.6 (1) — ready to paste (plain text, no emoji)
+
+```
+What's new in 1.2.6: RockLog stays dark, and you can now pick from five slate accent colors and matching Home Screen icons: Orange (the new default), Denim, Pale blue-grey, Green, and Reddish. Your choices are saved on this phone.
+
+Please try:
+1) Open Settings, then tap Appearance at the top.
+2) Try each of the five color themes (Orange, Denim, Pale blue-grey, Green, Reddish) and check that buttons and highlights update across Today, Workout, History, and Progress.
+3) Pick a different Home Screen icon, accept the iPhone icon-change alert, and go back to your Home Screen to confirm the new icon shows up.
+4) Close RockLog completely and reopen it. Your chosen theme and icon should still be active.
+Take a screenshot of anything that looks off.
+```
+
+---
+
 ## 1.2.5 (1) — pasted Dec 5, 2026 (plain text, no emoji)
 
 ```
