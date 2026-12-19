@@ -1,5 +1,7 @@
 //  Shared by RockLog Progress and RockCoach client review.
 //  Calendar-month progressive-overload recap. Derived view only.
+//  Each month is a half-open local range [start, end): end is the first
+//  instant of the next month and belongs to that next month only.
 //  Best working set: heaviest non-warmup set; if weights tie, higher reps
 //  wins; if those tie, the first occurrence is kept.
 //  Modes are combined (unlike last-session compare / in-workout progression,
@@ -101,28 +103,46 @@ nonisolated enum MonthlyOverload {
         return TimeZone(secondsFromGMT: 0)!
     }
 
+    /// Local calendar month as a half-open range `[start, end)`.
+    ///
+    /// `Calendar.dateInterval(of: .month)` reports `end` as the first instant of
+    /// the next month. `DateInterval.contains` includes that instant, so a
+    /// session logged at midnight on the 1st would count in both months
+    /// (and December would keep January 1 when the range wraps the year).
+    /// Membership here is `start <= date < end`. Length still comes from the
+    /// calendar, so February (28 or 29) and DST months stay correct.
+    nonisolated struct MonthWindow: Equatable, Sendable {
+        let start: Date
+        let end: Date
+
+        func contains(_ date: Date) -> Bool {
+            date >= start && date < end
+        }
+    }
+
     /// Half-open `[start, end)`. `DateInterval.contains` is closed on some
     /// SDKs, so the first instant of the next month would land in both windows.
-    static func contains(_ date: Date, in interval: DateInterval) -> Bool {
-        date >= interval.start && date < interval.end
+    static func contains(_ date: Date, in window: MonthWindow) -> Bool {
+        window.contains(date)
     }
 
     /// `[start, end)` of the calendar month containing `date`.
-    static func monthInterval(containing date: Date, calendar: Calendar, timeZone: TimeZone) -> DateInterval? {
+    static func monthInterval(containing date: Date, calendar: Calendar, timeZone: TimeZone) -> MonthWindow? {
         let resolved = resolvedCalendar(calendar, timeZone: timeZone)
-        return resolved.dateInterval(of: .month, for: date)
+        guard let interval = resolved.dateInterval(of: .month, for: date) else { return nil }
+        return MonthWindow(start: interval.start, end: interval.end)
     }
 
     /// Calendar month immediately before `interval` (handles year wrap).
-    static func previousMonthInterval(before interval: DateInterval, calendar: Calendar, timeZone: TimeZone) -> DateInterval? {
+    static func previousMonthInterval(before interval: MonthWindow, calendar: Calendar, timeZone: TimeZone) -> MonthWindow? {
         let resolved = resolvedCalendar(calendar, timeZone: timeZone)
-        guard let lastStart = resolved.date(byAdding: .month, value: -1, to: interval.start) else {
-            return nil
-        }
-        return resolved.dateInterval(of: .month, for: lastStart)
+        guard let lastStart = resolved.date(byAdding: .month, value: -1, to: interval.start),
+              let previous = resolved.dateInterval(of: .month, for: lastStart)
+        else { return nil }
+        return MonthWindow(start: previous.start, end: previous.end)
     }
 
-    static func monthWindows(now: Date, calendar: Calendar, timeZone: TimeZone) -> (this: DateInterval, last: DateInterval)? {
+    static func monthWindows(now: Date, calendar: Calendar, timeZone: TimeZone) -> (this: MonthWindow, last: MonthWindow)? {
         guard let thisMonth = monthInterval(containing: now, calendar: calendar, timeZone: timeZone),
               let lastMonth = previousMonthInterval(before: thisMonth, calendar: calendar, timeZone: timeZone)
         else { return nil }
@@ -213,8 +233,8 @@ nonisolated enum MonthlyOverload {
             )
         }
 
-        let thisSessions = sessions.filter { contains($0.date, in: windows.this) }
-        let lastSessions = sessions.filter { contains($0.date, in: windows.last) }
+        let thisSessions = sessions.filter { windows.this.contains($0.date) }
+        let lastSessions = sessions.filter { windows.last.contains($0.date) }
 
         let thisByExercise = bestSetsByExercise(in: thisSessions)
         let lastByExercise = bestSetsByExercise(in: lastSessions)
@@ -352,7 +372,7 @@ nonisolated enum MonthlyOverload {
         return (Int.max, name)
     }
 
-    private static func monthLabel(_ interval: DateInterval, calendar: Calendar) -> String {
+    private static func monthLabel(_ interval: MonthWindow, calendar: Calendar) -> String {
         let formatter = DateFormatter()
         formatter.calendar = calendar
         formatter.locale = calendar.locale ?? .current
