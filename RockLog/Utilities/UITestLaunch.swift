@@ -16,10 +16,10 @@ enum UITestPreset: String {
 }
 
 enum UITestLaunch {
-    static let testingArgument = "-RockLogUITesting"
+    nonisolated static let testingArgument = "-RockLogUITesting"
     static let presetArgument = "-RockLogPreset"
-    static let relaunchStoreArgument = "-RockLogRelaunchStore"
-    static let relaunchKeepArgument = "-RockLogRelaunchKeep"
+    nonisolated static let relaunchStoreArgument = "-RockLogRelaunchStore"
+    nonisolated static let relaunchKeepArgument = "-RockLogRelaunchKeep"
     static let dynamicTypeArgument = "-RockLogDynamicType"
     /// Empty-library settings checks the rest-timer rows. Logging presets omit this
     /// and stay off so a logged set does not start a countdown.
@@ -76,7 +76,7 @@ enum UITestLaunch {
     /// Process-death relaunch cannot survive an in-memory store. This flag
     /// uses a temp file under Application Support that is deleted unless
     /// `-RockLogRelaunchKeep` is also set. Still synthetic, still debug-only.
-    static var usesRelaunchDisk: Bool {
+    nonisolated static var usesRelaunchDisk: Bool {
         #if DEBUG
         ProcessInfo.processInfo.arguments.contains(relaunchStoreArgument)
         #else
@@ -84,7 +84,7 @@ enum UITestLaunch {
         #endif
     }
 
-    static var keepsRelaunchStore: Bool {
+    nonisolated static var keepsRelaunchStore: Bool {
         #if DEBUG
         usesRelaunchDisk && ProcessInfo.processInfo.arguments.contains(relaunchKeepArgument)
         #else
@@ -218,7 +218,7 @@ enum UITestLaunch {
         return try ModelContainer(for: schema, configurations: [configuration])
     }
 
-    static var relaunchStoreURL: URL {
+    nonisolated static var relaunchStoreURL: URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         return base

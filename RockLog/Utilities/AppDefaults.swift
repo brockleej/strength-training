@@ -55,7 +55,7 @@ nonisolated enum AppDefaults {
     }
 
     /// Built once per process from the launch arguments.
-    nonisolated(unsafe) static let current: Stores = make(arguments: ProcessInfo.processInfo.arguments)
+    static let current: Stores = make(arguments: ProcessInfo.processInfo.arguments)
 
     static var local: UserDefaults { current.local }
     static var cloud: any CloudKeyValueStoring { current.cloud }
