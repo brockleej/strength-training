@@ -64,6 +64,9 @@ final class AppearanceUITests: RockLogUITestCase {
 
     private func assertSummary(_ value: String) {
         let summary = element(UITestID.settingsAppearanceSummary)
+        if !summary.exists || !summary.isHittable {
+            scrollToTop(showing: summary)
+        }
         XCTAssertTrue(summary.waitForExistence(timeout: 8), "Missing appearance summary")
         let showsSavedChoice = NSPredicate(format: "value == %@", value)
         let expectation = XCTNSPredicateExpectation(predicate: showsSavedChoice, object: summary)
