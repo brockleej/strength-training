@@ -425,9 +425,7 @@ final class CircuitGapsTests: XCTestCase {
         XCTAssertNil(NSUbiquitousKeyValueStore.default.object(forKey: CircuitRestStore.key(g)))
         AppDefaults.local.removeObject(forKey: CircuitRestStore.key(g))
         // Source guard: the store's file never names the iCloud key-value store.
-        let source = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().appendingPathComponent("RockLog/Services/Optimization/CircuitPlan.swift")
-        let text = try String(contentsOf: source, encoding: .utf8)
+        let text = try CheckedSource.text("RockLog/Services/Optimization/CircuitPlan.swift")
         let code = text.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
         XCTAssertFalse(code.contains("NSUbiquitousKeyValueStore"))
         XCTAssertFalse(code.contains("AppDefaults.cloud"))

@@ -205,7 +205,7 @@ graph LR
 **App Store name:** RockLog · **Home screen:** RockLog · **Bundle ID:** `com.lee.lift2026` (unchanged)  
 **Suggested subtitle:** Strength training gym log  
 **Sync (this fork):** `cloudKitDatabase: .automatic`, container `iCloud.com.lee.lift2026`  
-**Icon (this fork):** Icon Composer bundle `RockLog.icon`
+**Icon (this fork):** asset catalog `AppIcon` (orange on slate), plus alternate icons for denim, pale blue-grey, green, and reddish
 
 ## Getting started
 

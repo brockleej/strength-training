@@ -10,8 +10,9 @@ import XCTest
 
 final class OptimizationFlowsUITests: RockLogUITestCase {
 
-    /// Nov 29: Next set default, Starting weight, Progression, Tap at 10 s, and
-    /// Appearance were fixed to one value and left Settings. Rest timer stays.
+    /// Nov 29: Next set default, Starting weight, Progression, and Tap at 10 s
+    /// were fixed to one value and left Settings. Rest timer stays.
+    /// Appearance is a setting again: five slate themes, each with a matching icon.
     func test_emptyLibrary_settingsShowUnitGymAndRestDefaults() {
         // Rest timer is on before Settings appears. Logging presets do not
         // pass this argument, so a logged set still does not count down.
@@ -31,7 +32,16 @@ final class OptimizationFlowsUITests: RockLogUITestCase {
         XCTAssertFalse(app.staticTexts["Next set defaults to"].exists, "Next set default is fixed")
         XCTAssertFalse(app.staticTexts["PROGRESSION"].exists || app.staticTexts["Progression"].exists, "Progression is fixed")
         app.navigationBars.buttons["Settings"].tap()
-        XCTAssertFalse(element("settings.appearance").exists, "Theme is fixed dark")
+        let appearance = element(UITestID.settingsAppearance)
+        scrollUntilHittable(appearance)
+        appearance.tap()
+        XCTAssertTrue(element(UITestID.settingsAppearancePage).waitForExistence(timeout: 8))
+        for name in ["orange", "denim", "pale", "green", "reddish"] {
+            let theme = element(UITestID.settingsTheme(name))
+            scrollUntilHittable(theme)
+            XCTAssertTrue(theme.exists, name)
+        }
+        app.navigationBars.buttons["Settings"].tap()
         scrollUntilHittable(element(UITestID.settingsUnits))
         element(UITestID.settingsUnits).tap()
         let massUnit = element(UITestID.settingsMassUnit)

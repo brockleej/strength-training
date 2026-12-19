@@ -4,7 +4,7 @@
 import SwiftUI
 
 extension Color {
-    /// Design-token hex initializer: `Color(hex: 0x5AB8F5)`.
+    /// Design-token hex initializer: `Color(hex: 0xE88628)`.
     init(hex: UInt32, opacity: Double = 1.0) {
         self.init(
             .sRGB,
@@ -32,14 +32,14 @@ extension Color {
         static let fgDim = Color(hex: 0xEBEBF5, opacity: 0.38)
         static let fgFaint = Color(hex: 0xEBEBF5, opacity: 0.14)
 
-        // Primary (ice)
-        static let accent = Color(hex: 0x5AB8F5)
-        static let accentSoft = Color(hex: 0x5AB8F5, opacity: 0.16)
-        static let accentDeep = Color(hex: 0x3D9DDB)
-        static let onAccent = Color(hex: 0x001220)      // content on accent fills
+        // Accent follows Settings → Appearance. The app stays dark.
+        static var accent: Color { UpliftPalette.theme.accent }
+        static var accentSoft: Color { accent.opacity(0.16) }
+        static var accentDeep: Color { UpliftPalette.theme.accentDeep }
+        static var onAccent: Color { UpliftPalette.theme.onAccent }
 
         // Metric identity (weight × reps pairs, app-wide)
-        static let weightTint = Color(hex: 0x5AB8F5)   // = accent ice
+        static var weightTint: Color { accent }
         static let repsTint = Color(hex: 0xFFFFFF)     // = fg
 
         // Day types (vivid defaults — live day colors come from DayType.upliftInk)

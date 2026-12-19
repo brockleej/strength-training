@@ -13,6 +13,9 @@ struct RockLogApp: App {
         UNUserNotificationCenter.current().delegate = RestTimerNotificationDelegate.shared
         RestTimerNotificationScheduler.cancelAll()
         MassUnitPreferences.pullFromCloud()
+        if !RockLogTestHost.isUnitTestHost {
+            AppAppearanceStore.bootstrap()
+        }
     }
 
     var body: some Scene {

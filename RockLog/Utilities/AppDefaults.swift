@@ -42,6 +42,9 @@ nonisolated final class MemoryCloudStore: CloudKeyValueStoring, @unchecked Senda
 
 nonisolated enum AppDefaults {
     static let suitePrefix = "RockLogUITest-"
+    /// Stable suite for `-RockLogRelaunchStore`. Kept across terminate when
+    /// `-RockLogRelaunchKeep` is also set, so Appearance survives a UI-test relaunch.
+    static let relaunchSuiteName = suitePrefix + "relaunch"
 
     struct Stores: @unchecked Sendable {
         let local: UserDefaults
@@ -52,7 +55,7 @@ nonisolated enum AppDefaults {
     }
 
     /// Built once per process from the launch arguments.
-    nonisolated(unsafe) static let current: Stores = make(arguments: ProcessInfo.processInfo.arguments)
+    static let current: Stores = make(arguments: ProcessInfo.processInfo.arguments)
 
     static var local: UserDefaults { current.local }
     static var cloud: any CloudKeyValueStoring { current.cloud }
@@ -70,18 +73,31 @@ nonisolated enum AppDefaults {
         guard isTestLaunch(arguments) else {
             return Stores(local: .standard, cloud: NSUbiquitousKeyValueStore.default, suiteName: nil)
         }
-        let name = suitePrefix + UUID().uuidString
+        let usesRelaunch = arguments.contains(UITestLaunch.relaunchStoreArgument)
+        let keeps = usesRelaunch && arguments.contains(UITestLaunch.relaunchKeepArgument)
+        let name = usesRelaunch ? relaunchSuiteName : suitePrefix + UUID().uuidString
         #if DEBUG
         pruneStaleSuites(current: name, preferencesDirectory: preferencesDirectory)
         #endif
         let suite = UserDefaults(suiteName: name)!
-        suite.removePersistentDomain(forName: name)
+        if !keeps {
+            suite.removePersistentDomain(forName: name)
+            #if DEBUG
+            if usesRelaunch {
+                AppearanceRelaunchMirror.reset()
+            }
+            #endif
+        }
         let stores = Stores(local: suite, cloud: MemoryCloudStore(), suiteName: name)
-        NotificationCenter.default.addObserver(
-            forName: UIApplication.willTerminateNotification,
-            object: nil,
-            queue: nil
-        ) { _ in tearDown(stores) }
+        // The relaunch suite has to outlive terminate so the next keep-launch can read it.
+        // XCUITest usually SIGKILLs the app; this still avoids wiping the suite if terminate runs.
+        if name != relaunchSuiteName {
+            NotificationCenter.default.addObserver(
+                forName: UIApplication.willTerminateNotification,
+                object: nil,
+                queue: nil
+            ) { _ in tearDown(stores) }
+        }
         return stores
     }
 

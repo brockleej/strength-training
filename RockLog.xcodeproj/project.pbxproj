@@ -102,6 +102,9 @@
 		DD4064CC113170BDC4CA230E /* ReplayTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5781434F825A1387BC87CAD /* ReplayTable.swift */; };
 		DD41F85ED9D23F809FE149E0 /* TodayStatsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77A045484DE02168813131AA /* TodayStatsTests.swift */; };
 		E03682C16B5A7E61108A1231 /* UpliftTokensTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22DFB812A881562839943F79 /* UpliftTokensTests.swift */; };
+		A99E0A010000000000000002 /* AppAppearanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A99E0A010000000000000001 /* AppAppearanceTests.swift */; };
+		A99E0A020000000000000002 /* AppAppearanceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A99E0A020000000000000001 /* AppAppearanceModel.swift */; };
+		A99E0A020000000000000003 /* AppAppearanceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A99E0A020000000000000001 /* AppAppearanceModel.swift */; };
 		E15010E82FA7E5AB009EF2FB /* TrainingMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = E15010E72FA7E5AB009EF2FB /* TrainingMode.swift */; };
 		E71CE961AAE0B26627F132E0 /* backup-with-orphans.json in Resources */ = {isa = PBXBuildFile; fileRef = 8EE03F51930E877B27379EF2 /* backup-with-orphans.json */; };
 		A1B2C3D4E5F60718293A4B01 /* NextBuildFixesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B02 /* NextBuildFixesTests.swift */; };
@@ -169,6 +172,8 @@
 		0FE94BB865292C869CD64F4F /* BackupLoaderTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackupLoaderTests.swift; sourceTree = "<group>"; };
 		165BF58640500A519020F992 /* ParameterPanel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ParameterPanel.swift; sourceTree = "<group>"; };
 		22DFB812A881562839943F79 /* UpliftTokensTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = UpliftTokensTests.swift; sourceTree = "<group>"; };
+		A99E0A010000000000000001 /* AppAppearanceTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppAppearanceTests.swift; sourceTree = "<group>"; };
+		A99E0A020000000000000001 /* AppAppearanceModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Appearance/AppAppearanceModel.swift; sourceTree = "<group>"; };
 		2375B8872C6A1C21691DF866 /* ProgressionLabApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ProgressionLabApp.swift; sourceTree = "<group>"; };
 		2C13DB8B2815F5DFA66CB019 /* E1RMDetectionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = E1RMDetectionTests.swift; sourceTree = "<group>"; };
 		30709EE3E70A2B4579A1E994 /* RecentFilesStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RecentFilesStore.swift; sourceTree = "<group>"; };
@@ -293,6 +298,7 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+				RockLog.icon,
 			);
 			target = E18CFB5E2F4A312400991D60 /* RockLog */;
 		};
@@ -466,6 +472,7 @@
 				A284E56C056FDF4F4E7CE02C /* ProgressionServicePureFunctionTests.swift */,
 				9BB09AE52C260DDF439056CC /* ProgressionServiceParityTests.swift */,
 				22DFB812A881562839943F79 /* UpliftTokensTests.swift */,
+				A99E0A010000000000000001 /* AppAppearanceTests.swift */,
 				C4513366655FE67F2A44DEB5 /* StepperLogicTests.swift */,
 				A1B2C3D4E5F60718293A4B02 /* NextBuildFixesTests.swift */,
 				7E57A1E0F1A1500000000002 /* RestTimerFinishTests.swift */,
@@ -594,6 +601,7 @@
 		E15010E32FA7E526009EF2FB /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				A99E0A020000000000000001 /* AppAppearanceModel.swift */,
 				E15010E42FA7E53C009EF2FB /* Algorithm */,
 				C0ACF001D0C0000000000005 /* CoachFormat */,
 				RESTACT0000000000000003 /* RestActivity */,
@@ -777,6 +785,7 @@
 				5DE70D93BE9A110F2AA78985 /* Sources */,
 				F422C1724F6C789090E94266 /* Frameworks */,
 				8A5E13949A31DEAA593F581B /* Resources */,
+				SRCGRD03COPYSCRIPT /* Copy source guards */,
 			);
 			buildRules = (
 			);
@@ -911,6 +920,27 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		SRCGRD03COPYSCRIPT /* Copy source guards */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/RockLog/Services/ProgramImportService.swift",
+				"$(SRCROOT)/RockLog/Services/Optimization/CircuitPlan.swift",
+			);
+			name = "Copy source guards";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(WRAPPER_NAME)/ProgramImportService.swift",
+				"$(TARGET_BUILD_DIR)/$(WRAPPER_NAME)/CircuitPlan.swift",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nDEST=\"${TARGET_BUILD_DIR}/${WRAPPER_NAME}\"\nmkdir -p \"$DEST\"\ncp \"${SRCROOT}/RockLog/Services/ProgramImportService.swift\" \"$DEST/ProgramImportService.swift\"\ncp \"${SRCROOT}/RockLog/Services/Optimization/CircuitPlan.swift\" \"$DEST/CircuitPlan.swift\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		00CE090325A5AAB105899A68 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -952,6 +982,7 @@
 				C6BC791F18CDB317248A0634 /* ProgressionServicePureFunctionTests.swift in Sources */,
 				63C0E77E57834034C11BC61C /* ProgressionServiceParityTests.swift in Sources */,
 				E03682C16B5A7E61108A1231 /* UpliftTokensTests.swift in Sources */,
+				A99E0A010000000000000002 /* AppAppearanceTests.swift in Sources */,
 				E775E13496C6909B4FF9F6EB /* StepperLogicTests.swift in Sources */,
 				A1B2C3D4E5F60718293A4B01 /* NextBuildFixesTests.swift in Sources */,
 				7E57A1E0F1A1500000000001 /* RestTimerFinishTests.swift in Sources */,
@@ -1009,6 +1040,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A99E0A020000000000000003 /* AppAppearanceModel.swift in Sources */,
 				C0ACF001D0C0000000000004 /* CoachSessionDocument.swift in Sources */,
 				INTCHG0000000000000003 /* InterchangeCodec.swift in Sources */,
 				C0ACF001D0C0000000000009 /* CoachProgression.swift in Sources */,
@@ -1044,6 +1076,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A99E0A020000000000000002 /* AppAppearanceModel.swift in Sources */,
 				E15010E82FA7E5AB009EF2FB /* TrainingMode.swift in Sources */,
 				30F2A7026B68E6EF1D57D58D /* ProgressionParameters.swift in Sources */,
 				30C661C6E4E303A2AD8F7D62 /* AlgorithmInput.swift in Sources */,
@@ -1219,6 +1252,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = RockCoach/RockCoach.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
@@ -1258,6 +1292,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = RockCoach/RockCoach.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
@@ -1493,6 +1528,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = RockLog/RockLog.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
@@ -1532,6 +1568,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = RockLog/RockLog.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
