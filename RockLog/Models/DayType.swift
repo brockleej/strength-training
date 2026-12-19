@@ -1,11 +1,6 @@
-//
-//  DayType.swift
-//  RockLog
-//
 //  Freeform day-type identity. The *name* is what Exercise / WorkoutSession
 //  store; color, icon, and subtitle come from DayTypeRegistry (backed by the
 //  user's SplitDay configuration).
-//
 
 import Foundation
 import SwiftUI
@@ -16,7 +11,6 @@ struct DayType: Hashable, Identifiable, Codable, Sendable, Comparable {
     let rawValue: String
 
     var id: String { rawValue }
-    var name: String { rawValue }
 
     init(rawValue: String) {
         self.rawValue = rawValue
@@ -53,9 +47,6 @@ struct DayType: Hashable, Identifiable, Codable, Sendable, Comparable {
 
     var upliftInk: Color { Color(hex: colorHex) }
     var upliftWash: Color { Color(hex: colorHex, opacity: 0.14) }
-
-    /// Legacy SwiftUI `Color` used in a few call sites before the design system.
-    var color: Color { upliftInk }
 
     /// Muscle groups that belong on this day — used to sort “Add exercise” pickers
     /// so Arms shows biceps/triceps first, Push shows chest/shoulders/triceps, etc.
@@ -226,7 +217,7 @@ enum DayTypePalette {
                   subtitle: "Quads, Hamstrings, Glutes, Calves",
                   colorHex: 0x3F9CFF, includesAllExercises: false, sortOrder: 1),
         ]
-        return Dictionary(uniqueKeysWithValues: list.map { ($0.name, $0) })
+        return Dictionary(list.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
     }()
 
     /// Curated icon set for the day editor — grouped by how they read at a glance.
@@ -257,8 +248,31 @@ enum SplitPreset: String, CaseIterable, Identifiable {
     case pushPullLegs = "Push / Pull / Legs"
     case pplPosterior = "PPL + Posterior"
     case upperLower = "Upper / Lower"
+    case deskReset = "Desk Reset"
 
     var id: String { rawValue }
+
+    /// Who this split is for. Approved copy — edit only in this switch.
+    var bestFor: String {
+        switch self {
+        case .broSplit: "Best for gym regulars who want bigger arms"
+        case .pushPullLegs: "Best for building muscle all over"
+        case .pplPosterior: "Best for athletes and runners"
+        case .upperLower: "Best for beginners and busy schedules"
+        case .deskReset: "Best for office workers"
+        }
+    }
+
+    /// Short line under `bestFor`. Approved copy — edit only in this switch.
+    var summary: String {
+        switch self {
+        case .broSplit: "Simple 3-day rotation with extra arm work"
+        case .pushPullLegs: "Balanced growth, flexible 3\u{2013}6 days a week"
+        case .pplPosterior: "Extra glute and hamstring power"
+        case .upperLower: "Hits everything twice a week"
+        case .deskReset: "Balanced strength with extra back, glute and hip work"
+        }
+    }
 
     var detail: String {
         switch self {
@@ -266,6 +280,40 @@ enum SplitPreset: String, CaseIterable, Identifiable {
         case .pushPullLegs: "Push, Pull, Legs"
         case .pplPosterior: "Push, Pull, Legs, Posterior Chain"
         case .upperLower: "Upper, Lower, Full Body"
+        case .deskReset: "Lower, Upper, Full Body"
+        }
+    }
+
+    /// Per-preset starter lifts when a shared day name would otherwise reuse
+    /// another preset's template. Desk Reset keeps Lower / Upper / Full Body
+    /// names (DayType switch, backup, and import stay unchanged) but pins its
+    /// own Upper and Full Body lifts.
+    var starterDayPlanOverrides: [String: [String]] {
+        switch self {
+        case .deskReset:
+            return [
+                "Lower": [
+                    "Goblet Squat",
+                    "Romanian Deadlift",
+                    "Leg Press",
+                    "Standing Calf Raise",
+                ],
+                "Upper": [
+                    "Dumbbell Bench Press",
+                    "Lat Pulldown",
+                    "Seated Cable Row",
+                    "Face Pull",
+                    "Overhead Press",
+                ],
+                "Full Body": [
+                    "Hip Thrust",
+                    "Dumbbell Bench Press",
+                    "Seated Cable Row",
+                    "Back Extension",
+                ],
+            ]
+        default:
+            return [:]
         }
     }
 
@@ -308,6 +356,12 @@ enum SplitPreset: String, CaseIterable, Identifiable {
             return [
                 DayTypePalette.knownDefaults["Upper"]!,
                 DayTypePalette.knownDefaults["Lower"]!,
+                DayTypePalette.knownDefaults["Full Body"]!,
+            ]
+        case .deskReset:
+            return [
+                DayTypePalette.knownDefaults["Lower"]!,
+                DayTypePalette.knownDefaults["Upper"]!,
                 DayTypePalette.knownDefaults["Full Body"]!,
             ]
         }

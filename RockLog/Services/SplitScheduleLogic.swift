@@ -1,9 +1,4 @@
-//
-//  SplitScheduleLogic.swift
-//  RockLog
-//
 //  Pure helpers for next-day suggestion and incomplete-week detection.
-//
 
 import Foundation
 

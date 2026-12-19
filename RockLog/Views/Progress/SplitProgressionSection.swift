@@ -1,7 +1,4 @@
-//
-//  SplitProgressionSection.swift
 //  RockLog Progress — same split-day spreadsheet as RockCoach.
-//
 
 import SwiftUI
 import SwiftData

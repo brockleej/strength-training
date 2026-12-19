@@ -1,18 +1,12 @@
-//
-//  MonthlyOverload.swift
 //  Shared by RockLog Progress and RockCoach client review.
-//
 //  Calendar-month progressive-overload recap. Derived view only.
 //  Each month is a half-open local range [start, end): end is the first
 //  instant of the next month and belongs to that next month only.
-//
 //  Best working set: heaviest non-warmup set; if weights tie, higher reps
 //  wins; if those tie, the first occurrence is kept.
-//
 //  Modes are combined (unlike last-session compare / in-workout progression,
 //  which stay per-mode). A monthly review answers “did this lift get heavier
 //  or get more reps?” — endurance sets lose to a heavier strength top set.
-//
 
 import Foundation
 
@@ -96,6 +90,19 @@ nonisolated enum MonthlyOverload {
 
     // MARK: - Calendar windows
 
+    /// Zone for a coach's month table. The first recorded identifier wins.
+    /// A file with no zone uses UTC, so the coach's phone zone cannot move
+    /// a session across a month boundary.
+    static func groupingTimeZone(recorded identifiers: [String]) -> TimeZone {
+        for raw in identifiers {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let zone = TimeZone(identifier: trimmed) {
+                return zone
+            }
+        }
+        return TimeZone(secondsFromGMT: 0)!
+    }
+
     /// Local calendar month as a half-open range `[start, end)`.
     ///
     /// `Calendar.dateInterval(of: .month)` reports `end` as the first instant of
@@ -113,25 +120,39 @@ nonisolated enum MonthlyOverload {
         }
     }
 
+    /// Half-open `[start, end)`. `DateInterval.contains` is closed on some
+    /// SDKs, so the first instant of the next month would land in both windows.
+    static func contains(_ date: Date, in window: MonthWindow) -> Bool {
+        window.contains(date)
+    }
+
     /// `[start, end)` of the calendar month containing `date`.
-    static func monthInterval(containing date: Date, calendar: Calendar) -> MonthWindow? {
-        guard let interval = calendar.dateInterval(of: .month, for: date) else { return nil }
+    static func monthInterval(containing date: Date, calendar: Calendar, timeZone: TimeZone) -> MonthWindow? {
+        let resolved = resolvedCalendar(calendar, timeZone: timeZone)
+        guard let interval = resolved.dateInterval(of: .month, for: date) else { return nil }
         return MonthWindow(start: interval.start, end: interval.end)
     }
 
     /// Calendar month immediately before `interval` (handles year wrap).
-    static func previousMonthInterval(before interval: MonthWindow, calendar: Calendar) -> MonthWindow? {
-        guard let lastStart = calendar.date(byAdding: .month, value: -1, to: interval.start),
-              let previous = calendar.dateInterval(of: .month, for: lastStart)
+    static func previousMonthInterval(before interval: MonthWindow, calendar: Calendar, timeZone: TimeZone) -> MonthWindow? {
+        let resolved = resolvedCalendar(calendar, timeZone: timeZone)
+        guard let lastStart = resolved.date(byAdding: .month, value: -1, to: interval.start),
+              let previous = resolved.dateInterval(of: .month, for: lastStart)
         else { return nil }
         return MonthWindow(start: previous.start, end: previous.end)
     }
 
-    static func monthWindows(now: Date, calendar: Calendar) -> (this: MonthWindow, last: MonthWindow)? {
-        guard let thisMonth = monthInterval(containing: now, calendar: calendar),
-              let lastMonth = previousMonthInterval(before: thisMonth, calendar: calendar)
+    static func monthWindows(now: Date, calendar: Calendar, timeZone: TimeZone) -> (this: MonthWindow, last: MonthWindow)? {
+        guard let thisMonth = monthInterval(containing: now, calendar: calendar, timeZone: timeZone),
+              let lastMonth = previousMonthInterval(before: thisMonth, calendar: calendar, timeZone: timeZone)
         else { return nil }
         return (thisMonth, lastMonth)
+    }
+
+    private static func resolvedCalendar(_ calendar: Calendar, timeZone: TimeZone) -> Calendar {
+        var copy = calendar
+        copy.timeZone = timeZone
+        return copy
     }
 
     // MARK: - Best-set rule
@@ -159,8 +180,12 @@ nonisolated enum MonthlyOverload {
         case (nil, _?):
             return .missing
         case let (current?, previous?):
-            if current.weightLbs > previous.weightLbs { return .up }
-            if current.weightLbs < previous.weightLbs { return .down }
+            // A kg round-trip can move stored pounds by a few tenths. That is
+            // not a heavier month. A half-pound step (0.5) still counts.
+            if abs(current.weightLbs - previous.weightLbs) >= 0.5 {
+                if current.weightLbs > previous.weightLbs { return .up }
+                return .down
+            }
             if current.reps > previous.reps { return .up }
             if current.reps < previous.reps { return .down }
             return .flat
@@ -178,7 +203,7 @@ nonisolated enum MonthlyOverload {
         case .up, .down:
             guard let current = thisMonth, let previous = lastMonth else { return "—" }
             let weightDelta = current.weightLbs - previous.weightLbs
-            if weightDelta != 0 {
+            if abs(weightDelta) >= 0.5 {
                 let sign = weightDelta > 0 ? "+" : "−"
                 return "\(sign)\(formatWeight(abs(weightDelta))) lb"
             }
@@ -194,9 +219,11 @@ nonisolated enum MonthlyOverload {
         sessions: [SessionInput],
         now: Date,
         calendar: Calendar,
+        timeZone: TimeZone,
         dayOrder: [String] = []
     ) -> Review {
-        guard let windows = monthWindows(now: now, calendar: calendar) else {
+        let resolved = resolvedCalendar(calendar, timeZone: timeZone)
+        guard let windows = monthWindows(now: now, calendar: resolved, timeZone: timeZone) else {
             return Review(
                 thisMonthLabel: "",
                 lastMonthLabel: "",
@@ -256,8 +283,8 @@ nonisolated enum MonthlyOverload {
             }
 
         return Review(
-            thisMonthLabel: monthLabel(windows.this, calendar: calendar),
-            lastMonthLabel: monthLabel(windows.last, calendar: calendar),
+            thisMonthLabel: monthLabel(windows.this, calendar: resolved),
+            lastMonthLabel: monthLabel(windows.last, calendar: resolved),
             thisMonthWorkoutCount: thisSessions.count,
             lastMonthWorkoutCount: lastSessions.count,
             groups: groups
@@ -272,7 +299,8 @@ nonisolated enum MonthlyOverload {
     static func review(
         documents: [CoachSessionDocument],
         now: Date,
-        calendar: Calendar
+        calendar: Calendar,
+        timeZone: TimeZone
     ) -> Review {
         var idsByName: [String: UUID] = [:]
         func identity(for name: String) -> UUID {
@@ -313,7 +341,7 @@ nonisolated enum MonthlyOverload {
             )
         }
 
-        return review(sessions: sessions, now: now, calendar: calendar, dayOrder: dayOrder)
+        return review(sessions: sessions, now: now, calendar: calendar, timeZone: timeZone, dayOrder: dayOrder)
     }
 
     // MARK: - Private

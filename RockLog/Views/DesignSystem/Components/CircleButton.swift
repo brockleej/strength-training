@@ -1,8 +1,3 @@
-//
-//  CircleButton.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Circular icon button used in glass headers and large-title bars.
@@ -28,16 +23,4 @@ struct CircleButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)
     }
-}
-
-#Preview("CircleButton") {
-    HStack(spacing: 16) {
-        CircleButton(icon: "chevron.left", accessibilityLabel: "Back") {}
-        CircleButton(icon: "chevron.down", accessibilityLabel: "Minimize") {}
-        CircleButton(icon: "ellipsis", accessibilityLabel: "More") {}
-        CircleButton(icon: "plus", size: 44, accessibilityLabel: "Add") {}
-    }
-    .padding(24)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
 }

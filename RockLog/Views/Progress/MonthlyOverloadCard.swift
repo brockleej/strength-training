@@ -1,9 +1,4 @@
-//
-//  MonthlyOverloadCard.swift
-//  RockLog
-//
 //  Progress-tab month-over-month best-set recap. Shared table + uplift tokens.
-//
 
 import SwiftUI
 import SwiftData
@@ -50,76 +45,4 @@ extension MonthlyOverloadPalette {
         hairline: Color.uplift.hairline,
         dayInk: { DayType(rawValue: $0).upliftInk }
     )
-}
-
-#Preview("Monthly overload") {
-    let bench = UUID()
-    let ohp = UUID()
-    let squat = UUID()
-    let curl = UUID()
-    let review = MonthlyOverload.Review(
-        thisMonthLabel: "Aug",
-        lastMonthLabel: "Jul",
-        thisMonthWorkoutCount: 12,
-        lastMonthWorkoutCount: 10,
-        groups: [
-            .init(dayTypeName: "Push", rows: [
-                .init(
-                    exerciseID: bench,
-                    exerciseName: "Bench Press",
-                    dayTypeName: "Push",
-                    sortOrder: 0,
-                    thisMonth: .init(weightLbs: 230, reps: 5),
-                    lastMonth: .init(weightLbs: 225, reps: 5),
-                    comparison: .up,
-                    deltaLabel: "+5 lb"
-                ),
-                .init(
-                    exerciseID: ohp,
-                    exerciseName: "Overhead Press",
-                    dayTypeName: "Push",
-                    sortOrder: 1,
-                    thisMonth: .init(weightLbs: 135, reps: 8),
-                    lastMonth: nil,
-                    comparison: .new,
-                    deltaLabel: "New"
-                ),
-            ]),
-            .init(dayTypeName: "Legs", rows: [
-                .init(
-                    exerciseID: squat,
-                    exerciseName: "Squat",
-                    dayTypeName: "Legs",
-                    sortOrder: 0,
-                    thisMonth: .init(weightLbs: 315, reps: 4),
-                    lastMonth: .init(weightLbs: 315, reps: 5),
-                    comparison: .down,
-                    deltaLabel: "−1"
-                ),
-            ]),
-            .init(dayTypeName: "Pull", rows: [
-                .init(
-                    exerciseID: curl,
-                    exerciseName: "Barbell Curl",
-                    dayTypeName: "Pull",
-                    sortOrder: 0,
-                    thisMonth: .init(weightLbs: 95, reps: 8),
-                    lastMonth: .init(weightLbs: 95, reps: 8),
-                    comparison: .flat,
-                    deltaLabel: "="
-                ),
-            ]),
-        ]
-    )
-
-    ScrollView {
-        MonthlyOverloadCard(
-            review: review,
-            exercises: [],
-            modelContext: previewContainer.mainContext
-        )
-        .padding(20)
-    }
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
 }

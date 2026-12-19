@@ -1,8 +1,5 @@
-//
-//  MonthlyOverloadTable.swift
 //  Shared recap layout for RockLog Progress and RockCoach.
 //  Palette is supplied by each app so tokens stay local.
-//
 
 import SwiftUI
 

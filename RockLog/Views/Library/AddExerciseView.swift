@@ -1,8 +1,3 @@
-//
-//  AddExerciseView.swift
-//  RockLog
-//
-
 import SwiftUI
 import SwiftData
 
@@ -217,7 +212,7 @@ struct AddExerciseView: View {
             .map(\.sortOrder)
             .max() ?? -1
 
-        let exercise = Exercise(
+        let exercise = Exercise.make(
             name: trimmedName,
             dayType: primary,
             muscleGroup: muscleGroup.trimmingCharacters(in: .whitespaces),
@@ -226,8 +221,8 @@ struct AddExerciseView: View {
             rotationTrack: rotationTrack,
             additionalDayTypes: extras
         )
-        modelContext.insert(exercise)
-        try? modelContext.save()
+        exercise.insertPinned(into: modelContext)
+        ModelSave.logged(modelContext, action: "AddExerciseView")
         SeedData.persistUserPlan(context: modelContext)
         onCreated?(exercise)
         if !embedded {

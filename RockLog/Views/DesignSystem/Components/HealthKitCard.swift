@@ -1,8 +1,3 @@
-//
-//  HealthKitCard.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Apple Health live-metrics tile bar: source badge + BPM / kcal / elapsed tiles.
@@ -109,14 +104,4 @@ private struct ActivityRingsGlyph: View {
             .rotationEffect(.degrees(-90))
             .padding(inset / 2)
     }
-}
-
-#Preview("HealthKitCard") {
-    VStack(spacing: 16) {
-        HealthKitCard(bpm: 142, kcal: 234, elapsed: "18:42")
-        HealthKitCard(bpm: nil, kcal: 12, elapsed: "0:48")   // HR not yet sampled
-    }
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
 }

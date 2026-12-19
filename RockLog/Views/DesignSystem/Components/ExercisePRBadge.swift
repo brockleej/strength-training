@@ -1,9 +1,4 @@
-//
-//  ExercisePRBadge.swift
-//  RockLog
-//
 //  Compact “trained before” + personal-best set for library / day-plan / pickers.
-//
 
 import SwiftUI
 
@@ -35,15 +30,4 @@ struct ExercisePRBadge: View {
                 .accessibilityLabel("Trained before")
         }
     }
-}
-
-#Preview {
-    HStack(spacing: 24) {
-        ExercisePRBadge(hasHistory: true, personalBestSummary: "305×5")
-        ExercisePRBadge(hasHistory: true, personalBestSummary: nil)
-        ExercisePRBadge(hasHistory: false)
-    }
-    .padding()
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
 }

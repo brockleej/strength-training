@@ -1,9 +1,4 @@
-//
-//  SessionPlanState.swift
-//  RockLog
-//
 //  Planned days from a rocklog.program file vs trained (or skipped) work.
-//
 
 import Foundation
 

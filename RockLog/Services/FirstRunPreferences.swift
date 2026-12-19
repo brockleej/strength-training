@@ -1,8 +1,3 @@
-//
-//  FirstRunPreferences.swift
-//  RockLog
-//
-
 import Foundation
 
 enum FirstRunPreferences {

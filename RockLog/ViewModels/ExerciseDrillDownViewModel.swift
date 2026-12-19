@@ -1,8 +1,3 @@
-//
-//  ExerciseDrillDownViewModel.swift
-//  RockLog
-//
-
 import SwiftUI
 import SwiftData
 
@@ -34,6 +29,14 @@ final class ExerciseDrillDownViewModel {
                 return "Heaviest working-set load each session. PR marks a new all-time top weight."
             }
         }
+    }
+
+    func bodyWeight(on date: Date) -> Double {
+        let entries = (try? modelContext.fetch(FetchDescriptor<BodyMetricEntry>())) ?? []
+        let weighIns = entries.filter { $0.kind == .weight }.map {
+            LoadMath.WeighIn(date: $0.date, pounds: $0.value)
+        }
+        return LoadMath.bodyWeight(asOf: date, weighIns: weighIns, settingsPounds: BodyWeightPreferences.pounds)
     }
 
     init(modelContext: ModelContext, exercise: Exercise) {

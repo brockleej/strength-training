@@ -1,6 +1,6 @@
 {
   "fill" : {
-    "solid" : "display-p3:0.03922,0.08235,0.14118,1.00000"
+    "solid" : "srgb:0.255,0.259,0.275,1.00000"
   },
   "groups" : [
     {
@@ -9,13 +9,13 @@
       "layers" : [
         {
           "fill" : "none",
-          "image-name" : "imagine-arm-icon.png",
-          "name" : "Imagine arm ice",
+          "image-name" : "orange-on-slate.png",
+          "name" : "Orange on slate",
           "position" : {
-            "scale" : 1.28,
+            "scale" : 1,
             "translation-in-points" : [
               0,
-              -22
+              0
             ]
           }
         }

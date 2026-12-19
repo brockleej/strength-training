@@ -1,8 +1,3 @@
-//
-//  SectionHeader.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Uppercase eyebrow section header with an optional trailing view.
@@ -35,18 +30,4 @@ extension SectionHeader where Trailing == EmptyView {
     init(_ title: String) {
         self.init(title) { EmptyView() }
     }
-}
-
-#Preview("SectionHeader") {
-    VStack(spacing: 0) {
-        SectionHeader("This week")
-        SectionHeader("Recent sessions") {
-            Text("March")
-                .font(.uplift.text(13, weight: .medium))
-                .foregroundStyle(Color.uplift.accent)
-        }
-    }
-    .padding(.horizontal, 20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
 }

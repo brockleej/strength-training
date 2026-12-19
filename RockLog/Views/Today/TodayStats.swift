@@ -1,9 +1,4 @@
-//
-//  TodayStats.swift
-//  RockLog
-//
 //  Pure date/format helpers for the Today screen — unit-tested, no SwiftData.
-//
 
 import Foundation
 

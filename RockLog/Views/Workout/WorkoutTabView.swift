@@ -1,10 +1,3 @@
-//
-//  WorkoutTabView.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-02-21.
-//
-
 import SwiftUI
 
 struct WorkoutTabView: View {
@@ -16,6 +9,7 @@ struct WorkoutTabView: View {
                 ExerciseListView(workoutVM: viewModel)
             } else {
                 TodayView(workoutVM: viewModel)
+                    .activeWorkoutBar(viewModel)
             }
         }
         .sheet(item: $viewModel.sessionPendingEffortRating, onDismiss: {

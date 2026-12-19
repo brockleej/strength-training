@@ -1,8 +1,3 @@
-//
-//  FilterChip.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Capsule filter chip (History day-type filters).
@@ -25,16 +20,4 @@ struct FilterChip: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
-}
-
-#Preview("FilterChip") {
-    HStack(spacing: 8) {
-        FilterChip(label: "All", isSelected: true) {}
-        FilterChip(label: "Arms", isSelected: false) {}
-        FilterChip(label: "Legs", isSelected: false) {}
-        FilterChip(label: "Full Body", isSelected: false) {}
-    }
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
 }

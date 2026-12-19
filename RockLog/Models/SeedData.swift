@@ -1,11 +1,5 @@
-//
-//  SeedData.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-02-21.
-//
-
 import Foundation
+import os
 import SwiftData
 
 struct SeedData {
@@ -38,7 +32,7 @@ struct SeedData {
                 }
             }
         }
-        if changed, saves { try? context.save() }
+        if changed, saves { ModelSave.logged(context, action: "SeedData") }
     }
 
     /// Upgrade stock compound lifts to multi-muscle labels (idempotent).
@@ -46,7 +40,8 @@ struct SeedData {
     /// single legacy primary that matches the old catalog single-group tag.
     static func migrateCompoundMuscleGroups(context: ModelContext) {
         let byName = Dictionary(
-            uniqueKeysWithValues: exerciseCatalog.map { ($0.name.lowercased(), $0.muscle) }
+            exerciseCatalog.map { ($0.name.lowercased(), $0.muscle) },
+            uniquingKeysWith: { first, _ in first }
         )
         let all = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
         var changed = false
@@ -73,7 +68,7 @@ struct SeedData {
             exercise.muscleGroup = catalogMuscle
             changed = true
         }
-        if changed { try? context.save() }
+        if changed { ModelSave.logged(context, action: "SeedData") }
     }
 
     /// Removes duplicate exercises (same name), keeping the one with the most history.
@@ -107,7 +102,7 @@ struct SeedData {
                 context.delete(duplicate)
             }
         }
-        try? context.save()
+        ModelSave.logged(context, action: "SeedData")
     }
 
     /// Collapses duplicate split days (same name, case-insensitive) that can appear when
@@ -133,7 +128,7 @@ struct SeedData {
             }
         }
         if changed {
-            try? context.save()
+            ModelSave.logged(context, action: "SeedData")
             // reload() calls this with reloadCatalog: false to avoid recursion.
             if reloadCatalog {
                 DayTypeRegistry.shared.reload(context: context)
@@ -143,6 +138,8 @@ struct SeedData {
 
     /// Post-import hygiene after CloudKit merges remote rows with a local seed.
     static func reconcileAfterCloudKitImport(context: ModelContext) {
+        // A merge can deliver two exercise rows that still share the schema-default id.
+        reassignDuplicateExerciseIDs(context: context, persistSnapshot: true)
         migrateExerciseNames(context: context)
         migrateCompoundMuscleGroups(context: context)
         deduplicateExercises(context: context)
@@ -165,38 +162,54 @@ struct SeedData {
     static let strippedUnusedStarterExtrasKey = "strippedUnusedStarterExtrasV1"
 
     static func markSplitConfigured(preset: SplitPreset? = nil, context: ModelContext? = nil) {
-        UserDefaults.standard.set(true, forKey: hasConfiguredSplitKey)
-        let kvs = NSUbiquitousKeyValueStore.default
-        kvs.set(true, forKey: hasConfiguredSplitKey)
+        AppDefaults.local.set(true, forKey: hasConfiguredSplitKey)
+        if mirrorsSplitToICloud {
+            let kvs = AppDefaults.cloud
+            kvs.set(true, forKey: hasConfiguredSplitKey)
+            if let preset {
+                kvs.set(preset.rawValue, forKey: preferredSplitPresetKey)
+            }
+        }
         if let preset {
-            UserDefaults.standard.set(preset.rawValue, forKey: preferredSplitPresetKey)
-            kvs.set(preset.rawValue, forKey: preferredSplitPresetKey)
+            AppDefaults.local.set(preset.rawValue, forKey: preferredSplitPresetKey)
         }
         if let context {
             persistSplitSnapshot(context: context)
         }
     }
 
+    /// UI tests run against synthetic data. Publishing that split into the
+    /// signed-in tester's iCloud account would overwrite a real plan.
+    private static var mirrorsSplitToICloud: Bool {
+        #if DEBUG
+        !UITestLaunch.isEnabled
+        #else
+        true
+        #endif
+    }
+
     /// Pull split prefs from iCloud KVS into local UserDefaults (call on launch).
     static func hydrateSplitPreferencesFromICloud() {
-        let kvs = NSUbiquitousKeyValueStore.default
+        let kvs = AppDefaults.cloud
         if kvs.bool(forKey: hasConfiguredSplitKey) {
-            UserDefaults.standard.set(true, forKey: hasConfiguredSplitKey)
+            AppDefaults.local.set(true, forKey: hasConfiguredSplitKey)
         }
         if let raw = kvs.string(forKey: preferredSplitPresetKey), !raw.isEmpty {
-            UserDefaults.standard.set(raw, forKey: preferredSplitPresetKey)
+            AppDefaults.local.set(raw, forKey: preferredSplitPresetKey)
         }
         if let json = kvs.string(forKey: splitSnapshotKey), !json.isEmpty {
-            UserDefaults.standard.set(json, forKey: splitSnapshotKey)
+            AppDefaults.local.set(json, forKey: splitSnapshotKey)
         }
         if let json = kvs.string(forKey: dayPlanSnapshotKey), !json.isEmpty {
-            UserDefaults.standard.set(json, forKey: dayPlanSnapshotKey)
+            AppDefaults.local.set(json, forKey: dayPlanSnapshotKey)
         }
     }
 
     static func loadSplitSnapshot() -> [SplitDayBackup]? {
-        let json = UserDefaults.standard.string(forKey: splitSnapshotKey)
-            ?? NSUbiquitousKeyValueStore.default.string(forKey: splitSnapshotKey)
+        let json = AppDefaults.local.string(forKey: splitSnapshotKey)
+            ?? (mirrorsSplitToICloud
+                ? AppDefaults.cloud.string(forKey: splitSnapshotKey)
+                : nil)
         guard let json, let data = json.data(using: .utf8) else { return nil }
         return try? JSONDecoder().decode([SplitDayBackup].self, from: data)
     }
@@ -219,11 +232,13 @@ struct SeedData {
         guard let data = try? JSONEncoder().encode(snaps),
               let json = String(data: data, encoding: .utf8)
         else { return }
-        UserDefaults.standard.set(json, forKey: splitSnapshotKey)
-        UserDefaults.standard.set(true, forKey: hasConfiguredSplitKey)
-        let kvs = NSUbiquitousKeyValueStore.default
-        kvs.set(json, forKey: splitSnapshotKey)
-        kvs.set(true, forKey: hasConfiguredSplitKey)
+        AppDefaults.local.set(json, forKey: splitSnapshotKey)
+        AppDefaults.local.set(true, forKey: hasConfiguredSplitKey)
+        if mirrorsSplitToICloud {
+            let kvs = AppDefaults.cloud
+            kvs.set(json, forKey: splitSnapshotKey)
+            kvs.set(true, forKey: hasConfiguredSplitKey)
+        }
         persistDayPlanSnapshot(context: context)
     }
 
@@ -257,8 +272,10 @@ struct SeedData {
     }
 
     static func loadDayPlanSnapshot() -> [DayPlanBackup]? {
-        let json = UserDefaults.standard.string(forKey: dayPlanSnapshotKey)
-            ?? NSUbiquitousKeyValueStore.default.string(forKey: dayPlanSnapshotKey)
+        let json = AppDefaults.local.string(forKey: dayPlanSnapshotKey)
+            ?? (mirrorsSplitToICloud
+                ? AppDefaults.cloud.string(forKey: dayPlanSnapshotKey)
+                : nil)
         guard let json, let data = json.data(using: .utf8) else { return nil }
         return try? JSONDecoder().decode([DayPlanBackup].self, from: data)
     }
@@ -267,8 +284,10 @@ struct SeedData {
         guard let data = try? JSONEncoder().encode(plans),
               let json = String(data: data, encoding: .utf8)
         else { return }
-        UserDefaults.standard.set(json, forKey: dayPlanSnapshotKey)
-        NSUbiquitousKeyValueStore.default.set(json, forKey: dayPlanSnapshotKey)
+        AppDefaults.local.set(json, forKey: dayPlanSnapshotKey)
+        if mirrorsSplitToICloud {
+            AppDefaults.cloud.set(json, forKey: dayPlanSnapshotKey)
+        }
     }
 
     static func captureDayPlans(context: ModelContext) -> [DayPlanBackup] {
@@ -301,11 +320,137 @@ struct SeedData {
             if saves {
                 storeDayPlanSnapshot(plans)
             }
+            // applyDayPlanSnapshot repairs duplicate exercise ids, then pins membership.
             _ = applyDayPlanSnapshot(plans, context: context, saves: saves)
             return
         }
+        // No roster in the file. Repair ids already stored from the schema-default
+        // bug before a rebuilt snapshot is captured.
+        reassignDuplicateExerciseIDs(context: context, persistSnapshot: saves)
         if saves {
             persistDayPlanSnapshot(context: context)
+        }
+    }
+
+    private static let dayPlanLog = Logger(subsystem: "com.lee.lift2026", category: "DayPlan")
+
+    /// The row that sorts first for an id keeps it. Each later row gets a new
+    /// id. `Exercise` has no creation date, so the order is `sortOrder`, then
+    /// name, then `persistentModelID`. Logs move onto the kept row before the
+    /// id change so the cascade on `records` cannot drop them. Other
+    /// UUID-keyed references are copied onto the new id. Existing stores can
+    /// already contain these duplicates, so this logs and repairs.
+    @discardableResult
+    static func reassignDuplicateExerciseIDs(
+        context: ModelContext,
+        persistSnapshot: Bool
+    ) -> [UUID: [UUID]] {
+        let fetched = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
+        // Copy the sort fields first. `sorted(by:)` calls its predicate in a
+        // nonisolated context; reading the models there was the main-actor
+        // warning at this line, and a mutating read during the sort traps
+        // as Crash: RockLog. The predicate below closes over these lets only.
+        let keys: [(index: Int, sortOrder: Int, name: String, persistentID: String)] =
+            fetched.enumerated().map { offset, exercise in
+                let sortOrder = exercise.sortOrder
+                let name = exercise.name
+                let persistentID = String(describing: exercise.persistentModelID)
+                return (offset, sortOrder, name, persistentID)
+            }
+        // A let. The predicate does not close over a var, and it does not
+        // read the exercise rows while `sorted` is running.
+        let keepBefore: (
+            (index: Int, sortOrder: Int, name: String, persistentID: String),
+            (index: Int, sortOrder: Int, name: String, persistentID: String)
+        ) -> Bool = { lhs, rhs in
+            if lhs.sortOrder != rhs.sortOrder { return lhs.sortOrder < rhs.sortOrder }
+            let nameOrder = lhs.name.localizedCaseInsensitiveCompare(rhs.name)
+            if nameOrder != .orderedSame { return nameOrder == .orderedAscending }
+            return lhs.persistentID < rhs.persistentID
+        }
+        let ranked = keys.sorted(by: keepBefore)
+        let ordered = ranked.map { fetched[$0.index] }
+        var seen = Set<UUID>()
+        var keepers: [UUID: Exercise] = [:]
+        var repairs: [UUID: [UUID]] = [:]
+        var pending: [(exercise: Exercise, fresh: UUID, old: UUID)] = []
+        for exercise in ordered {
+            let old = exercise.id
+            if seen.insert(old).inserted {
+                keepers[old] = exercise
+            } else {
+                let fresh = UUID()
+                pending.append((exercise, fresh, old))
+                repairs[old, default: []].append(fresh)
+            }
+        }
+        guard !pending.isEmpty else { return [:] }
+
+        // Do not read `exercise.records` here. Faulting that to-many while two
+        // rows still share an id traps SwiftData (Crash: RockLog). Fetch logs
+        // and point them at the kept row before the duplicate's id changes.
+        let records = (try? context.fetch(FetchDescriptor<ExerciseRecord>())) ?? []
+        for item in pending {
+            let attached = records.filter { record in
+                guard let owner = record.exercise else { return false }
+                return owner === item.exercise
+            }
+            if let keeper = keepers[item.old] {
+                for record in attached {
+                    record.exercise = keeper
+                }
+            }
+            item.exercise.id = item.fresh
+            copyExerciseReferences(from: item.old, to: item.fresh, context: context)
+        }
+
+        if persistSnapshot, let stored = loadDayPlanSnapshot(), !stored.isEmpty {
+            storeDayPlanSnapshot(expandDayPlans(stored, repairs: repairs))
+        }
+        let sample = pending[0].old.uuidString
+        dayPlanLog.error(
+            "Reassigned \(pending.count, privacy: .public) duplicate exercise id(s); sample \(sample, privacy: .public)"
+        )
+        return repairs
+    }
+
+    private static func copyExerciseReferences(from old: UUID, to fresh: UUID, context: ModelContext) {
+        let sessions = (try? context.fetch(FetchDescriptor<WorkoutSession>())) ?? []
+        for session in sessions where session.suppressedExerciseIDs.contains(old) {
+            session.suppressExercise(id: fresh)
+        }
+        if context.container.schema.entities.contains(where: { $0.name == "MachineStackProfile" }) {
+            let profiles = (try? context.fetch(FetchDescriptor<MachineStackProfile>())) ?? []
+            for profile in profiles where profile.exerciseID == old {
+                let copy = MachineStackProfile(gymID: profile.gymID, exerciseID: fresh)
+                ExplicitPersistentID.pin(UUID(), assign: { copy.id = $0 }) {
+                    context.insert(copy)
+                }
+                copy.gymID = profile.gymID
+                copy.exerciseID = fresh
+                copy.definition = profile.definition
+                copy.updatedAt = profile.updatedAt
+            }
+        }
+        RestTimerPreferences.copyExerciseSetting(from: old, to: fresh)
+    }
+
+    static func expandDayPlans(_ plans: [DayPlanBackup], repairs: [UUID: [UUID]]) -> [DayPlanBackup] {
+        guard !repairs.isEmpty else { return plans }
+        return plans.map { plan in
+            var ids: [UUID] = []
+            var seen = Set<UUID>()
+            for id in plan.exerciseIDs {
+                if seen.insert(id).inserted {
+                    ids.append(id)
+                }
+                for fresh in repairs[id] ?? [] {
+                    if seen.insert(fresh).inserted {
+                        ids.append(fresh)
+                    }
+                }
+            }
+            return DayPlanBackup(dayName: plan.dayName, exerciseIDs: ids)
         }
     }
 
@@ -322,13 +467,23 @@ struct SeedData {
         saves: Bool = true
     ) -> Bool {
         guard !snapshot.isEmpty else { return false }
+        let repairs = reassignDuplicateExerciseIDs(context: context, persistSnapshot: saves)
+        let roster = expandDayPlans(snapshot, repairs: repairs)
         let exercises = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
-        guard !exercises.isEmpty else { return false }
-        let byID = Dictionary(uniqueKeysWithValues: exercises.map { ($0.id, $0) })
-        let snapshotDays = Set(snapshot.map { $0.dayName.lowercased() })
+        guard !exercises.isEmpty else {
+            return !repairs.isEmpty
+        }
+        // Ids are unique after the repair above. A leftover collision still
+        // keeps the first row and does not trap.
+        var byID: [UUID: Exercise] = [:]
+        byID.reserveCapacity(exercises.count)
+        for exercise in exercises where byID[exercise.id] == nil {
+            byID[exercise.id] = exercise
+        }
+        let snapshotDays = Set(roster.map { $0.dayName.lowercased() })
 
         var intended: [UUID: [DayType]] = [:]
-        for plan in snapshot {
+        for plan in roster {
             let day = DayType(rawValue: plan.dayName)
             for (index, id) in plan.exerciseIDs.enumerated() {
                 intended[id, default: []].append(day)
@@ -336,7 +491,7 @@ struct SeedData {
             }
         }
 
-        var changed = false
+        var changed = !repairs.isEmpty
         for exercise in exercises {
             let current = exercise.days
             let keepOutsideSnapshot = replaceAllMembership
@@ -354,7 +509,7 @@ struct SeedData {
             }
         }
         if changed, saves {
-            try? context.save()
+            ModelSave.logged(context, action: "SeedData")
         }
         return changed
     }
@@ -421,14 +576,15 @@ struct SeedData {
                     includesAllExercises: snap.includesAllExercises,
                     sortOrder: index
                 )
-                day.id = snap.id
-                context.insert(day)
+                ExplicitPersistentID.pin(snap.id, assign: { day.id = $0 }) {
+                    context.insert(day)
+                }
                 changed = true
             }
         }
 
         if changed, saves {
-            try? context.save()
+            ModelSave.logged(context, action: "SeedData")
         }
         return changed
     }
@@ -436,7 +592,7 @@ struct SeedData {
     /// When KVS only knows the last preset, drop leftover bro-split days (Arms / Full Body)
     /// that CloudKit re-imported after a first-run seed.
     static func stripSeedExtrasUsingPreset(context: ModelContext) -> Bool {
-        let raw = UserDefaults.standard.string(forKey: preferredSplitPresetKey) ?? ""
+        let raw = AppDefaults.local.string(forKey: preferredSplitPresetKey) ?? ""
         guard let preset = SplitPreset(rawValue: raw), preset != .broSplit else { return false }
         let allowed = Set(preset.definitions.map { $0.name.lowercased() })
         let rows = fetchSplitDays(context: context)
@@ -452,7 +608,7 @@ struct SeedData {
         for (index, row) in remaining.enumerated() {
             row.sortOrder = index
         }
-        try? context.save()
+        ModelSave.logged(context, action: "SeedData")
         persistSplitSnapshot(context: context)
         return true
     }
@@ -468,8 +624,8 @@ struct SeedData {
             return
         }
 
-        if UserDefaults.standard.bool(forKey: hasConfiguredSplitKey) {
-            let raw = UserDefaults.standard.string(forKey: preferredSplitPresetKey) ?? ""
+        if AppDefaults.local.bool(forKey: hasConfiguredSplitKey) {
+            let raw = AppDefaults.local.string(forKey: preferredSplitPresetKey) ?? ""
             if let preset = SplitPreset(rawValue: raw) {
                 insertPresetDays(preset, context: context, saves: saves)
             }
@@ -481,7 +637,7 @@ struct SeedData {
 
     /// True when this phone has never chosen a split (first use, no iCloud snapshot).
     static func needsFirstUseSplitSetup(context: ModelContext) -> Bool {
-        if UserDefaults.standard.bool(forKey: hasConfiguredSplitKey) { return false }
+        if AppDefaults.local.bool(forKey: hasConfiguredSplitKey) { return false }
         if loadSplitSnapshot() != nil { return false }
         if loadDayPlanSnapshot() != nil { return false }
         let splitCount = (try? context.fetchCount(FetchDescriptor<SplitDay>())) ?? 0
@@ -506,7 +662,7 @@ struct SeedData {
             context.insert(day)
         }
         if saves {
-            try? context.save()
+            ModelSave.logged(context, action: "SeedData")
         }
     }
 
@@ -539,7 +695,7 @@ struct SeedData {
                 changed = true
             }
         }
-        if changed { try? context.save() }
+        if changed { ModelSave.logged(context, action: "SeedData") }
         migrateClashingDayColors(context: context)
     }
 
@@ -553,7 +709,7 @@ struct SeedData {
             row.colorHex = pullPurple
             changed = true
         }
-        if changed { try? context.save() }
+        if changed { ModelSave.logged(context, action: "SeedData") }
     }
 
     // MARK: - Exercise catalog
@@ -824,7 +980,7 @@ struct SeedData {
     static func seedIfNeeded(context: ModelContext, allowEmptyCatalogSeed: Bool = true) {
         seedSplitDaysIfNeeded(context: context)
 
-        let hasSeeded = UserDefaults.standard.bool(forKey: hasSeededExercisesKey)
+        let hasSeeded = AppDefaults.local.bool(forKey: hasSeededExercisesKey)
         let count = (try? context.fetchCount(FetchDescriptor<Exercise>())) ?? 0
 
         if !hasSeeded && count == 0 {
@@ -834,9 +990,9 @@ struct SeedData {
             // catalog fallback. Starters stay off restored days (apply-preset only).
             guard allowEmptyCatalogSeed else { return }
             insertCatalogExercises(context: context, existingNames: [], assignCatalogDays: false)
-            try? context.save()
+            ModelSave.logged(context, action: "SeedData")
             markCatalogSeeded()
-            UserDefaults.standard.set(catalogVersion, forKey: catalogVersionKey)
+            AppDefaults.local.set(catalogVersion, forKey: catalogVersionKey)
             persistDayPlanSnapshot(context: context)
             return
         }
@@ -849,20 +1005,36 @@ struct SeedData {
     }
 
     static func markCatalogSeeded() {
-        UserDefaults.standard.set(true, forKey: hasSeededExercisesKey)
+        AppDefaults.local.set(true, forKey: hasSeededExercisesKey)
+    }
+
+    /// Empty UI-test launches share the simulator's UserDefaults with earlier
+    /// presets. Those presets mark the catalog seeded, which would skip the
+    /// stock library and leave starter day plans with nothing to pin.
+    ///
+    /// This clears that flag only for the UI-test `empty` preset. A normal
+    /// launch must not: someone who deleted every exercise would get the
+    /// starter catalog seeded again.
+    static func resetExerciseCatalogSeed() {
+        #if DEBUG
+        guard UITestLaunch.isEnabled, UITestLaunch.preset == .empty else { return }
+        AppDefaults.local.set(false, forKey: hasSeededExercisesKey)
+        AppDefaults.local.removeObject(forKey: catalogVersionKey)
+        AppDefaults.local.removeObject(forKey: strippedUnusedStarterExtrasKey)
+        #endif
     }
 
     /// Skip the unused-starter cleanup (restored backup or first-run templates).
     static func markDayPlansTrusted() {
-        UserDefaults.standard.set(true, forKey: strippedUnusedStarterExtrasKey)
+        AppDefaults.local.set(true, forKey: strippedUnusedStarterExtrasKey)
     }
 
     /// One-time repair: if a day already has the user's lifts, drop unused
     /// starter-template names that a reinstall / CloudKit merge pinned back on.
     static func stripUnusedStarterExtrasIfNeeded(context: ModelContext) {
-        guard !UserDefaults.standard.bool(forKey: strippedUnusedStarterExtrasKey) else { return }
+        guard !AppDefaults.local.bool(forKey: strippedUnusedStarterExtrasKey) else { return }
         let changed = stripUnusedStarterExtras(context: context)
-        UserDefaults.standard.set(true, forKey: strippedUnusedStarterExtrasKey)
+        AppDefaults.local.set(true, forKey: strippedUnusedStarterExtrasKey)
         if changed {
             persistDayPlanSnapshot(context: context)
         }
@@ -876,7 +1048,14 @@ struct SeedData {
         let all = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
         guard !all.isEmpty else { return false }
         var changed = false
-        for (dayName, starterNames) in starterDayPlans {
+        let preset = preferredPreset()
+        var dayNames = Set(starterDayPlans.keys)
+        if let overrides = preset?.starterDayPlanOverrides {
+            dayNames.formUnion(overrides.keys)
+        }
+
+        for dayName in dayNames {
+            guard let starterNames = starterPlan(forDay: dayName, preset: preset) else { continue }
             let day = DayType(rawValue: dayName)
             let starterSet = Set(starterNames.map { $0.lowercased() })
             let onDay = all.filter { $0.belongs(to: day) }
@@ -890,9 +1069,22 @@ struct SeedData {
             }
         }
         if changed {
-            try? context.save()
+            ModelSave.logged(context, action: "SeedData")
         }
         return changed
+    }
+
+    /// Current first-run / Settings preset, if one has been saved.
+    static func preferredPreset() -> SplitPreset? {
+        SplitPreset(rawValue: AppDefaults.local.string(forKey: preferredSplitPresetKey) ?? "")
+    }
+
+    /// Starter lifts for a day, using a preset override when it has one.
+    static func starterPlan(forDay dayName: String, preset: SplitPreset? = nil) -> [String]? {
+        if let override = preset?.starterDayPlanOverrides[dayName] {
+            return override
+        }
+        return starterDayPlans[dayName]
     }
 
     /// Pin 3–5 starter lifts onto each active split day.
@@ -918,7 +1110,7 @@ struct SeedData {
             let alreadyOnDay = all.filter { $0.belongs(to: day) }
             if onlyIfDayEmpty, !alreadyOnDay.isEmpty { continue }
 
-            guard let plan = starterDayPlans[dayName], !plan.isEmpty else { continue }
+            guard let plan = starterPlan(forDay: dayName, preset: preferredPreset()), !plan.isEmpty else { continue }
 
             // Place starters at the start of the day list.
             for (index, exerciseName) in plan.enumerated() {
@@ -937,7 +1129,7 @@ struct SeedData {
         }
 
         if changed {
-            try? context.save()
+            ModelSave.logged(context, action: "SeedData")
         }
     }
 
@@ -948,7 +1140,7 @@ struct SeedData {
     /// Insert catalog lifts missing from the library **only when** the catalog version
     /// increased. If a user deletes a stock lift, it must not reappear on every launch.
     static func topUpCatalogIfNeeded(context: ModelContext) {
-        let installedVersion = UserDefaults.standard.integer(forKey: catalogVersionKey)
+        let installedVersion = AppDefaults.local.integer(forKey: catalogVersionKey)
         guard installedVersion < catalogVersion else { return }
 
         let existing = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
@@ -964,9 +1156,9 @@ struct SeedData {
                 only: missing,
                 assignCatalogDays: false
             )
-            try? context.save()
+            ModelSave.logged(context, action: "SeedData")
         }
-        UserDefaults.standard.set(catalogVersion, forKey: catalogVersionKey)
+        AppDefaults.local.set(catalogVersion, forKey: catalogVersionKey)
     }
 
     /// - Parameter assignCatalogDays: When true (legacy), tags every lift with its
@@ -982,15 +1174,13 @@ struct SeedData {
         var order = sortOrderBase
         for item in source {
             if existingNames.contains(item.name.lowercased()) { continue }
-            context.insert(
-                Exercise(
-                    name: item.name,
-                    dayType: assignCatalogDays ? item.day : nil,
-                    muscleGroup: item.muscle,
-                    sortOrder: order,
-                    isCustom: false
-                )
-            )
+            Exercise.make(
+                name: item.name,
+                dayType: assignCatalogDays ? item.day : nil,
+                muscleGroup: item.muscle,
+                sortOrder: order,
+                isCustom: false
+            ).insertPinned(into: context)
             order += 1
         }
     }

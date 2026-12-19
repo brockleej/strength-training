@@ -1,12 +1,6 @@
-//
-//  DayPlanEditorView.swift
-//  RockLog
-//
 //  Edit a day's exercise roster without starting a workout.
-//  Global list patterns: long-press the number to reorder, swipe-to-remove,
-//  Add exercise row. Not a List — native swipeActions + whole-row long-press
-//  + contextMenu stacked on one row and ate the Remove tap / froze the lift.
-//
+//  Global list patterns: long-press the number to reorder, long-press the
+//  row to remove, Add exercise row.
 
 import SwiftUI
 import SwiftData
@@ -117,6 +111,7 @@ struct DayPlanEditorView: View {
                 .padding(.top, 12)
                 .padding(.bottom, 28)
             }
+            .scrollDisabled(draggingID != nil)
             .background(Color.uplift.bgElev)
             .navigationTitle("Edit \(dayType.rawValue)")
             .navigationBarTitleDisplayMode(.inline)
@@ -143,7 +138,7 @@ struct DayPlanEditorView: View {
                     excludedIDs: Set(dayExercisesSorted.map(\.id)),
                     onPick: { exercise, _ in
                         exercise.addDayType(dayType, atEndOf: allExercises)
-                        try? modelContext.save()
+                        ModelSave.logged(modelContext, action: "DayPlanEditorView")
                         SeedData.persistUserPlan(context: modelContext)
                         syncOrderedIDsFromStore()
                     },
@@ -172,11 +167,14 @@ struct DayPlanEditorView: View {
         let personalBest = exercise.personalBestSummary()
         let hasHistory = exercise.hasTrainingHistory()
 
-        return HStack(spacing: 12) {
+        return Button {
+            editingExercise = exercise
+        } label: {
+        HStack(spacing: 12) {
             Text("\(index + 1)")
                 .font(.uplift.mono(13, weight: .bold))
                 .foregroundStyle(Color.uplift.fgDim)
-                .frame(width: 28, height: 36)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
                 .longPressReorder(
                     id: exercise.id,
@@ -225,14 +223,20 @@ struct DayPlanEditorView: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(draggingID == exercise.id ? Color.uplift.surface2 : Color.uplift.surface1)
         }
-        .swipeToDelete(fullSwipeDeletes: false, isEnabled: draggingID == nil, onDelete: {
-            removeExercise(exercise)
-        }, onTap: {
-            editingExercise = exercise
-        })
+        // The label's shape is the Button's hit area (whole row, incl. gaps).
+        .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .contextMenu {
+            Button("Remove", role: .destructive) {
+                removeExercise(exercise)
+            }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(planAccessibility(index: index, exercise: exercise, personalBest: personalBest, hasHistory: hasHistory))
-        .accessibilityHint("Long press the number and drag to reorder, swipe left to remove, double tap to edit")
+        // Identifier on the combined row. A long-press opens Remove.
+        .accessibilityIdentifier(AccessibilityID.dayPlanExercise(exercise.name))
+        .accessibilityHint("Long press the number and drag to reorder, long press to remove, double tap to edit")
     }
 
     private func planAccessibility(
@@ -251,7 +255,9 @@ struct DayPlanEditorView: View {
     }
 
     private func syncOrderedIDsFromStore() {
-        orderedIDs = dayExercisesSorted.map(\.id)
+        let next = dayExercisesSorted.map(\.id)
+        guard next != orderedIDs else { return }
+        orderedIDs = next
     }
 
     private func persistCurrentOrder() {
@@ -259,19 +265,14 @@ struct DayPlanEditorView: View {
         let ordered = orderedIDs.compactMap { byID[$0] }
         guard !ordered.isEmpty else { return }
         Exercise.applyOrder(ordered, for: dayType)
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "DayPlanEditorView")
         SeedData.persistUserPlan(context: modelContext)
     }
 
     private func removeExercise(_ exercise: Exercise) {
         orderedIDs.removeAll { $0 == exercise.id }
         exercise.removeDayType(dayType)
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "DayPlanEditorView")
         SeedData.persistUserPlan(context: modelContext)
     }
-}
-
-#Preview {
-    DayPlanEditorView(dayType: .push)
-        .modelContainer(previewContainer)
 }

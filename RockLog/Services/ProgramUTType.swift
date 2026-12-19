@@ -1,8 +1,3 @@
-//
-//  ProgramUTType.swift
-//  RockLog
-//
-
 internal import UniformTypeIdentifiers
 
 extension UTType {

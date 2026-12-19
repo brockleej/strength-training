@@ -1,8 +1,3 @@
-//
-//  SearchField.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Surface1 rounded search input (Exercise Library).
@@ -29,7 +24,7 @@ struct SearchField: View {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 15))
                         .foregroundStyle(Color.uplift.fgDim)
-                        .frame(width: 36, height: 36)   // hit region; glyph stays 15pt
+                        .frame(width: 44, height: 44)   // hit region; glyph stays 15pt
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -43,17 +38,4 @@ struct SearchField: View {
                 .fill(Color.uplift.surface1)
         }
     }
-}
-
-#Preview("SearchField") {
-    @Previewable @State var empty = ""
-    @Previewable @State var filled = "Squat"
-
-    VStack(spacing: 16) {
-        SearchField(placeholder: "Search exercises", text: $empty)
-        SearchField(placeholder: "Search exercises", text: $filled)
-    }
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
 }

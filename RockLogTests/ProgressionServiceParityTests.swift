@@ -8,21 +8,12 @@ import SwiftData
 @testable import RockLog
 
 @MainActor
-final class ProgressionServiceParityTests: XCTestCase {
-
-    /// Build a temporary in-memory SwiftData container for testing.
-    private func makeContainer() throws -> ModelContainer {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        return try ModelContainer(
-            for: Exercise.self, WorkoutSession.self, ExerciseRecord.self, SetRecord.self,
-            configurations: config
-        )
-    }
+final class ProgressionServiceParityTests: RockLogStoreTestCase {
 
     /// Insert a small synthetic dataset: one Exercise with 6 completed sessions in
     /// Strength mode and 4 completed sessions in Endurance mode, plus one incomplete.
     private func seed(_ context: ModelContext) {
-        let exercise = Exercise(name: "TestEx", dayType: .arms, muscleGroup: "Test")
+        let exercise = Exercise.make(name: "TestEx", dayType: .arms, muscleGroup: "Test")
         context.insert(exercise)
 
         let baseDate = Date()
@@ -66,12 +57,12 @@ final class ProgressionServiceParityTests: XCTestCase {
         incSet.exerciseRecord = incRec
         context.insert(incSet)
 
-        try? context.save()
+        ModelSave.logged(context, action: "ProgressionServiceParityTests")
     }
 
     func test_wrapperAndPureFunctionAgree_acrossAllModesAndAggressiveness() throws {
-        let container = try makeContainer()
         let context = ModelContext(container)
+        context.autosaveEnabled = false
         seed(context)
 
         let exercises = try context.fetch(FetchDescriptor<Exercise>())
@@ -84,7 +75,8 @@ final class ProgressionServiceParityTests: XCTestCase {
                 let wrapperResult = ProgressionService.suggestion(
                     for: exercise,
                     mode: mode,
-                    aggressiveness: aggressiveness
+                    aggressiveness: aggressiveness,
+                    unit: .pounds
                 )
 
                 // Pure API — recreate the same input the wrapper builds internally.
@@ -120,8 +112,8 @@ final class ProgressionServiceParityTests: XCTestCase {
     }
 
     func test_recentAverageWrapperParity() throws {
-        let container = try makeContainer()
         let context = ModelContext(container)
+        context.autosaveEnabled = false
         seed(context)
 
         let exercise = try context.fetch(FetchDescriptor<Exercise>())[0]
@@ -152,9 +144,9 @@ final class ProgressionServiceParityTests: XCTestCase {
     /// Descending session id is the tie-break: the FFFF session is newest,
     /// so the recent pair is 1 rep and 10 reps and the suggestion stays on reps.
     func test_b9_sameDateSessions_orderBySessionID() throws {
-        let container = try makeContainer()
         let context = ModelContext(container)
-        let exercise = Exercise(name: "Squat", dayType: .legs, muscleGroup: "Quads")
+        context.autosaveEnabled = false
+        let exercise = Exercise.make(name: "Squat", dayType: .legs, muscleGroup: "Quads")
         context.insert(exercise)
         let when = Date(timeIntervalSince1970: 1_700_000_000)
 
@@ -183,7 +175,8 @@ final class ProgressionServiceParityTests: XCTestCase {
         let suggestion = ProgressionService.suggestion(
             for: exercise,
             mode: .highWeightLowReps,
-            aggressiveness: .moderate
+            aggressiveness: .moderate,
+            unit: .pounds
         )
         XCTAssertEqual(suggestion?.basis, .improving)
         XCTAssertEqual(suggestion?.targetWeight, 50)

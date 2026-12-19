@@ -1,8 +1,3 @@
-//
-//  DayChip.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Day-type icon chip: washed rounded square + ink-colored SF symbol.
@@ -41,19 +36,4 @@ struct DayChip: View {
         .frame(width: size.px, height: size.px)
         .accessibilityLabel(dayType.rawValue)
     }
-}
-
-#Preview("DayChip") {
-    HStack(spacing: 16) {
-        ForEach([DayChip.Size.sm, .md, .lg], id: \.self) { size in
-            VStack(spacing: 12) {
-                DayChip(dayType: .arms, size: size)
-                DayChip(dayType: .legs, size: size)
-                DayChip(dayType: .fullBody, size: size)
-            }
-        }
-    }
-    .padding(24)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
 }

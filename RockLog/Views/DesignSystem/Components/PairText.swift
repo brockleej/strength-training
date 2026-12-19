@@ -1,14 +1,8 @@
-//
-//  PairText.swift
-//  RockLog
-//
 //  Canonical "weight × reps" rendering: weight always first, weight numerals
 //  in weightTint (ice), reps in repsTint (white), separators dim. One place
 //  to change the convention.
-//
 //  Built with AttributedString — avoids deprecated Text + and nested Text
 //  interpolation quirks on iOS 26.
-//
 
 import SwiftUI
 

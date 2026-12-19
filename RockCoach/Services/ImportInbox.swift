@@ -1,8 +1,3 @@
-//
-//  ImportInbox.swift
-//  RockCoach
-//
-
 import Foundation
 import Observation
 

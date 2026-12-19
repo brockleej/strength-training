@@ -1,5 +1,75 @@
 # RockLog release notes
 
+There is no separate `CHANGELOG`. This file is the release log. The Xcode project’s `CURRENT_PROJECT_VERSION` for the RockLog app target is still **17**, while the notes below talk about build 25 and “next after 25.” The live TestFlight build number is not recorded in this repo.
+
+## Next TestFlight — branch `cursor/optimization-build` (PR #13, draft), Branch Test green at `f075801`
+
+Not merged to main and not on TestFlight. Adds on top of `a877aad`. Tester wording is in `docs/testflight-notes-next.txt`. `CURRENT_PROJECT_VERSION` is still 17 in the project; Xcode Cloud assigns the uploaded build number.
+
+### What’s new
+
+- **Body weight is dated.** Each set stores the body weight it used (`bodyWeightUsedLbs`). Assisted and added-load lifts use the latest weigh-in on or before the set, then the session date, then the Settings number. A later or backdated weigh-in no longer rewrites old assisted e1RMs or PRs. Logging a weight updates the Settings number only to the newest weigh-in by date.
+- **Load modes:** Bar, Assist (body weight minus assistance), and Added (body weight plus a belt or chain). Relative strength (e1RM ÷ body weight) on the lift’s progress page.
+- **Kilograms:** Settings → Units. The set keeps the unit and value you typed, so a kg → lb → kg round trip shows the same kilograms and does not fire a false PR. Plate math for kg bars and pairs.
+- **Gyms and machine stacks:** Settings → Gyms / Gym Access (barcode pass on Today, optional when-in-use location to pick the nearest gym, camera barcode scan). Per-gym, per-lift stack steps, pins and offsets; offers snap to the stack. Same-weight carry onto later sets with one undo.
+- **Workout order and groups:** drag to reorder during a workout; supersets / circuits of 2–4; rest follows the lift you just did and learns your real rests after 8 sets.
+- **Rest alert:** one chirp at zero, re-arms at 10 s, skips the chirp during a call, mixes with an audiobook. The Live Activity countdown is built (`RockLogWidget`) but **off in this build**: the extension is not embedded, `FeatureFlags.liveActivity` is false and the app `Info.plist` has `NSSupportsLiveActivities` false (see `docs/specs/rest-widget.md`).
+- **Warm-ups:** the Warm tag no longer copies onto the next set; warm-ups stay out of e1RM, PRs, suggestions and carry. Optional Suggest warm-ups.
+- **No crash** when Log set is tapped with no live workout (was `fatalError`).
+- **Starting weight / Previous:** the plan wins; Previous mirrors Next.
+- **Versioned interchange file** (`docs/format/`): backup v2 with gyms, stack profiles and set units. v1 files are promoted; v0 and future versions are refused; unknown keys are counted.
+- **Store:** SwiftData `RockLogSchemaV1 → V3` in **one** lightweight stage (Lee, Oct 30, checklist #47). V3 adds Gym, MachineStackProfile, the session’s gym, stack and rest fields, body weight used and the entered unit and value on sets, all defaulted. A V2 store from a pre-release development build opens through Core Data’s inferred lightweight migration (`RockLogMigrationPlan.openContainer`). The new record types must exist in the **production** CloudKit schema before TestFlight users sync them.
+- **Stage 1–3 UI:** system swipe-to-delete with Undo, workouts open past midnight, files checked before anything is removed; RockCoach month table uses the coach file’s time zone; Retry when the store fails to open; Last/Target buttons; Settings split into pages; Programs on the Workout tab; a workout bar on every tab; Appearance Dark / Light / System.
+- **Fixes in this branch’s last commits:** split and day-plan rows open reliably on the iPhone 18 Pro Max (`0c3bd34`); UI tests scroll to lazy Settings rows and the Import-split scroll is timed from the top with a 15 s bound (`d1fd4ad`, `f075801`); Xcode Cloud’s post-build script fails a test action on a non-zero xcodebuild exit and uses a committed unit-test floor (`d1fd4ad`, `b616bb0`).
+
+- **Restore repairs repeated set ids** (Lee, Oct 30, #56): a set repeated in the same exercise log with identical fields is dropped; any other set sharing an id is kept under a new id. The Success alert says how many of each. Other duplicate ids still refuse the file.
+
+### iCloud sync is OFF in this build (Lee, Oct 30)
+
+- `AppConfig.cloudKitSyncEnabled = false` (`RockLog/Services/CloudKitSyncService.swift`). The store opens with `RockLogMigrationPlan.storeConfiguration`, which uses `cloudKitDatabase: .none`; `CloudKitSyncService` never creates a `CKContainer` and Settings shows "Local Storage Only".
+- **No CloudKit schema is deployed** for this build (Development or Production). Data lives only on the iPhone. **Use Settings → Data & Backup → Export Backup to keep your data safe.**
+- The iCloud entitlements are unchanged. Settings preferences still use iCloud key-value storage (`NSUbiquitousKeyValueStore`), which is not CloudKit and needs no schema.
+- Before turning sync on in a later build: deploy the schema Development → Production (2 new record types `CD_Gym`, `CD_MachineStackProfile` plus 16 new fields; list in `/workspace/rocklog-eval/pre-tf-gaps/cloudkit-expected-schema.md` on the Grok Bot box).
+
+### Known, deferred
+
+- **Very large backups:** restoring a backup of about 100 MB can use a lot of memory (about 2 GB in the simulator) and iOS may close the app on smaller iPhones. Real backups so far are under 3 MB. Restore is not batched in this build.
+- `GymAccessSettingsView.swift:309` warning becomes an error under Swift 6.
+- AVAudioSession is set up on the main thread (runtime warning).
+
+## On main, not on TestFlight yet — `eb497bd` (PR #9)
+
+Merged 2026-10-24. **Do not paste this into App Store Connect until a TestFlight build includes it.** Tester wording is in `docs/TESTFLIGHT-WHAT-TO-TEST.md` under the same heading.
+
+### What’s new
+
+- **Backup file** now includes body measurements and planned programs, plus the library, split, day plans, and sessions.
+- An older backup that does not have those sections leaves measurements and programs already on the phone. A file that includes an empty list clears them.
+- Restore is one save. If the save fails, the phone is unchanged.
+- A file with bad numbers, a duplicate id, or a measurement kind the app does not know is refused. Nothing is changed.
+- A lift with a training mode this version does not understand is skipped. The app says how many.
+- A lift you have only logged once suggests a weight on the 5 lb grid (137.3 lb becomes 135).
+- Two workouts saved with the same date stay in a stable order (session id), so the next suggestion does not flip.
+- The on-device store is versioned (`RockLogSchemaV1`). No data is rewritten. The next schema change needs a second version.
+
+### What to test
+
+See `docs/TESTFLIGHT-WHAT-TO-TEST.md` (on main, not TestFlight yet).
+
+## On main, not on TestFlight yet — `a877aad` (PR #10)
+
+Merged 2026-10-24. **Do not paste this into App Store Connect until a TestFlight build includes it.** Tester wording is in `docs/TESTFLIGHT-WHAT-TO-TEST.md` under the same heading.
+
+### What’s new
+
+- The this-month / last-month card counts a workout in one month only.
+- A workout logged at the exact start of a month belongs to the month that is starting. It no longer also appears in the month before.
+- The same rule is on the RockCoach table. February (including a leap day) and daylight-saving months still follow the phone’s calendar.
+
+### What to test
+
+See `docs/TESTFLIGHT-WHAT-TO-TEST.md` (on main, not TestFlight yet).
+
 ## 1.0 (next after 25) — 2026-09-13
 
 TestFlight after **25**. RockCoach stays local (not on TestFlight).
@@ -186,7 +256,7 @@ TestFlight build **8** (marketing version **1.0**). Previous TF upload was **bui
 
 ### Later (not this build)
 
-- Fresh **README + App Store screenshots** (`docs/screenshots/` is stale). See `docs/SCREENSHOTS.md`.
+- Fresh **README + App Store screenshots**. Those frames were recaptured for the 2026-08-26 listing (`docs/SCREENSHOTS.md`). They still predate the planned-workout list.
 
 ---
 

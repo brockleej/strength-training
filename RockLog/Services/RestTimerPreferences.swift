@@ -1,9 +1,4 @@
-//
-//  RestTimerPreferences.swift
-//  RockLog
-//
 //  UserDefaults-backed rest timer defaults (Focus screen).
-//
 
 import Foundation
 
@@ -13,7 +8,6 @@ enum RestTimerPreferences {
     static let soundEnabledKey = "restTimerSoundEnabled"
 
     static let defaultEnabled = true
-    static let defaultSoundEnabled = true
     /// 3 minutes — matches the original Focus default.
     static let defaultSeconds = 180
 
@@ -21,22 +15,20 @@ enum RestTimerPreferences {
     static let presets: [Int] = [60, 90, 120, 180, 240, 300]
 
     static var isEnabled: Bool {
-        if UserDefaults.standard.object(forKey: enabledKey) == nil {
+        if AppDefaults.local.object(forKey: enabledKey) == nil {
             return defaultEnabled
         }
-        return UserDefaults.standard.bool(forKey: enabledKey)
+        return AppDefaults.local.bool(forKey: enabledKey)
     }
 
-    /// Audible countdown ticks + done chirp (still haptics when sound is off).
+    /// True when the End alert plays a sound (Chirp at zero or 5-second countdown).
+    /// The old "Countdown sounds" key is read only as a migration input.
     static var isSoundEnabled: Bool {
-        if UserDefaults.standard.object(forKey: soundEnabledKey) == nil {
-            return defaultSoundEnabled
-        }
-        return UserDefaults.standard.bool(forKey: soundEnabledKey)
+        RestAlertPreferences.endAlert.playsSound
     }
 
     static var targetSeconds: Int {
-        let value = UserDefaults.standard.integer(forKey: secondsKey)
+        let value = AppDefaults.local.integer(forKey: secondsKey)
         return value > 0 ? value : defaultSeconds
     }
 
@@ -58,13 +50,25 @@ enum RestTimerPreferences {
     /// Uses the exercise’s last choice when set; otherwise the global Settings default.
     static func isEnabled(forExercise id: UUID) -> Bool {
         let key = exerciseEnabledKey(for: id)
-        if UserDefaults.standard.object(forKey: key) == nil {
+        if AppDefaults.local.object(forKey: key) == nil {
             return isEnabled
         }
-        return UserDefaults.standard.bool(forKey: key)
+        return AppDefaults.local.bool(forKey: key)
     }
 
     static func setEnabled(_ enabled: Bool, forExercise id: UUID) {
-        UserDefaults.standard.set(enabled, forKey: exerciseEnabledKey(for: id))
+        AppDefaults.local.set(enabled, forKey: exerciseEnabledKey(for: id))
+    }
+
+    /// The later row of a duplicate exercise id keeps the per-lift switch.
+    /// The original key stays so the first row does too.
+    static func copyExerciseSetting(from old: UUID, to new: UUID) {
+        let oldKey = exerciseEnabledKey(for: old)
+        guard AppDefaults.local.object(forKey: oldKey) != nil else { return }
+        setEnabled(AppDefaults.local.bool(forKey: oldKey), forExercise: new)
+    }
+
+    static func discardExerciseSetting(_ id: UUID) {
+        AppDefaults.local.removeObject(forKey: exerciseEnabledKey(for: id))
     }
 }

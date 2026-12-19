@@ -1,8 +1,3 @@
-//
-//  CoachStoredSession.swift
-//  RockCoach
-//
-
 import Foundation
 import SwiftData
 

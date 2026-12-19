@@ -1,9 +1,4 @@
-//
-//  SetMutation.swift
-//  RockLog
-//
 //  Remove a logged set from its record and keep set numbers contiguous.
-//
 
 import Foundation
 import SwiftData

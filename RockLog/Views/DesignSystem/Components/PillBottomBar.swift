@@ -1,8 +1,3 @@
-//
-//  PillBottomBar.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Floating bottom action bar: blurred dark pill, hairline border, drop shadow.
@@ -30,55 +25,4 @@ struct PillBottomBar<Content: View>: View {
             .shadow(color: .black.opacity(0.5), radius: 15, y: 8)
             .padding(.horizontal, 12)
     }
-}
-
-#Preview("PillBottomBar") {
-    VStack {
-        Spacer()
-        // Rest chip + primary (Focus pattern)
-        PillBottomBar {
-            HStack(spacing: 6) {
-                Image(systemName: "clock.fill")
-                    .font(.system(size: 16))
-                    .foregroundStyle(Color.uplift.fgMuted)
-                Text("2:00")
-                    .font(.uplift.mono(14, weight: .semibold))
-                    .foregroundStyle(Color.uplift.fg)
-            }
-            .padding(.vertical, 12)
-            .padding(.horizontal, 16)
-
-            Button {} label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark").font(.system(size: 16, weight: .semibold))
-                    Text("Log set").font(.uplift.text(15, weight: .semibold))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(Color.uplift.accent, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .foregroundStyle(Color.uplift.onAccent)
-            }
-            .buttonStyle(.plain)
-        }
-
-        // Single full-width primary (Exercise List pattern)
-        PillBottomBar {
-            Button {} label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark").font(.system(size: 16, weight: .semibold))
-                    Text("Finish Workout").font(.uplift.text(15, weight: .semibold))
-                }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(Color.uplift.accent, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .foregroundStyle(Color.uplift.onAccent)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.top, 12)
-    }
-    .padding(.bottom, 24)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
 }

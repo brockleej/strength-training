@@ -1,8 +1,3 @@
-//
-//  ProgressionService.swift
-//  RockLog
-//
-
 import Foundation
 
 struct ProgressionService {
@@ -33,7 +28,8 @@ struct ProgressionService {
     static func suggestion(
         records: [ExerciseRecordSnapshot],
         mode: TrainingMode,
-        params: ProgressionParameters
+        params: ProgressionParameters,
+        snap: (Double) -> Double = snap5
     ) -> ProgressionSuggestion? {
         let filtered = records.filter { $0.trainingMode == mode }
 
@@ -44,7 +40,7 @@ struct ProgressionService {
         guard filtered.count >= 2 else {
             guard let first = filtered.first, let best = bestSet(in: first) else { return nil }
             return ProgressionSuggestion(
-                targetWeight: snap5(best.weightLbs),
+                targetWeight: snap(best.weightLbs),
                 targetReps: best.reps,
                 basis: .notEnoughData
             )
@@ -80,13 +76,13 @@ struct ProgressionService {
 
         if isConsistent {
             return ProgressionSuggestion(
-                targetWeight: snap5(avg.weight + params.weightIncrement),
+                targetWeight: snap(avg.weight + params.weightIncrement),
                 targetReps: avg.reps,
                 basis: .consistent
             )
         } else {
             return ProgressionSuggestion(
-                targetWeight: snap5(avg.weight),
+                targetWeight: snap(avg.weight),
                 targetReps: avg.reps + params.repIncrement,
                 basis: .improving
             )
@@ -111,19 +107,23 @@ struct ProgressionService {
         return RecentAverage(weight: avgWeight, reps: avgReps, sessionCount: bestSets.count)
     }
 
-    /// The single heaviest *working* set in a snapshot record (by weight).
+    /// The single heaviest *working* set in a snapshot record.
     /// Warm-up sets are excluded so a heavy ramp does not drive progression.
-    /// Ties broken by first occurrence — Swift's `max(by:)` only replaces the
-    /// running max when the predicate returns true, so the predicate `<` makes
-    /// the *first* occurrence of the max win. This predicate is load-bearing.
+    /// Same rule as `MonthlyOverload.bestWorkingSet`: higher weight, then
+    /// higher reps, then the first occurrence.
     private static func bestSet(in record: ExerciseRecordSnapshot) -> SetSnapshot? {
         record.sets
             .filter { !$0.isWarmup }
-            .max(by: { $0.weightLbs < $1.weightLbs })
+            .max(by: { lhs, rhs in
+                if lhs.weightLbs != rhs.weightLbs {
+                    return lhs.weightLbs < rhs.weightLbs
+                }
+                return lhs.reps < rhs.reps
+            })
     }
 
     /// Round to the nearest 5 lbs.
-    static func snap5(_ value: Double) -> Double {
+    nonisolated static func snap5(_ value: Double) -> Double {
         (value / 5).rounded() * 5
     }
 }

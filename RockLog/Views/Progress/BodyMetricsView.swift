@@ -1,9 +1,4 @@
-//
-//  BodyMetricsView.swift
-//  RockLog
-//
 //  Home body measurements, trends, and muscularity index (Navy BF% → FFMI).
-//
 
 import SwiftUI
 import SwiftData
@@ -634,12 +629,4 @@ private func formatMetric(_ value: Double, kind: BodyMetricKind) -> String {
         return String(format: "%.0f", value)
     }
     return String(format: "%.1f", value)
-}
-
-#Preview("Body metrics") {
-    NavigationStack {
-        BodyMetricsView(viewModel: BodyMetricsViewModel(modelContext: previewContainer.mainContext))
-    }
-    .modelContainer(previewContainer)
-    .preferredColorScheme(.dark)
 }

@@ -1,10 +1,5 @@
-//
-//  BodyCompositionMath.swift
-//  RockLog
-//
 //  Home anthropometrics → body fat (US Navy) → FFMI muscularity index.
 //  All girths/height in inches; weight in pounds (converted for FFMI).
-//
 
 import Foundation
 

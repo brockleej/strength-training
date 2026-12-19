@@ -1,12 +1,7 @@
-//
-//  AddExercisePicker.swift
-//  RockLog
-//
 //  Full library browser for adding lifts to a session. Shows every preset /
 //  custom exercise (except those already in the workout), grouped by muscle
 //  or day. For the current day (e.g. Arms), preferred muscles and unassigned
 //  matching lifts are listed first so users aren’t buried in irrelevant stock.
-//
 
 import SwiftUI
 import SwiftData
@@ -431,14 +426,4 @@ private struct StandaloneSheetChrome: ViewModifier {
             content
         }
     }
-}
-
-#Preview("AddExercisePicker") {
-    AddExercisePicker(
-        currentDayType: .push,
-        excludedIDs: [],
-        onPick: { _, _ in }
-    )
-    .modelContainer(previewContainer)
-    .preferredColorScheme(.dark)
 }

@@ -15,20 +15,31 @@ import XCTest
 @MainActor
 final class MonthlyOverloadTests: XCTestCase {
 
+    private let timeZone = TimeZone(identifier: "America/Denver")!
+
     private var calendar: Calendar {
         var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = TimeZone(identifier: "America/Denver")!
+        cal.timeZone = timeZone
         cal.locale = Locale(identifier: "en_US")
         return cal
     }
 
     /// Wednesday 2026-08-12 12:00 America/Denver
     private var now: Date {
-        calendar.date(from: DateComponents(year: 2026, month: 8, day: 12, hour: 12))!
+        date(2026, 8, 12, hour: 12)
     }
 
     private func date(_ year: Int, _ month: Int, _ day: Int, hour: Int = 18) -> Date {
-        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour))!
+        var parts = DateComponents()
+        parts.calendar = calendar
+        parts.timeZone = timeZone
+        parts.year = year
+        parts.month = month
+        parts.day = day
+        parts.hour = hour
+        parts.minute = 0
+        parts.second = 0
+        return calendar.date(from: parts)!
     }
 
     private func set(_ weight: Double, _ reps: Int, warmup: Bool = false) -> MonthlyOverload.SetInput {
@@ -64,6 +75,7 @@ final class MonthlyOverloadTests: XCTestCase {
             sessions: sessions,
             now: now ?? self.now,
             calendar: calendar,
+            timeZone: timeZone,
             dayOrder: dayOrder
         )
     }
@@ -71,7 +83,7 @@ final class MonthlyOverloadTests: XCTestCase {
     // MARK: - Month windows
 
     func test_monthInterval_isLocalCalendarMonth() {
-        let interval = MonthlyOverload.monthInterval(containing: now, calendar: calendar)!
+        let interval = MonthlyOverload.monthInterval(containing: now, calendar: calendar, timeZone: timeZone)!
         XCTAssertEqual(calendar.component(.year, from: interval.start), 2026)
         XCTAssertEqual(calendar.component(.month, from: interval.start), 8)
         XCTAssertEqual(calendar.component(.day, from: interval.start), 1)
@@ -83,8 +95,8 @@ final class MonthlyOverloadTests: XCTestCase {
     }
 
     func test_previousMonth_isJulyWhenNowIsAugust() {
-        let thisMonth = MonthlyOverload.monthInterval(containing: now, calendar: calendar)!
-        let last = MonthlyOverload.previousMonthInterval(before: thisMonth, calendar: calendar)!
+        let thisMonth = MonthlyOverload.monthInterval(containing: now, calendar: calendar, timeZone: timeZone)!
+        let last = MonthlyOverload.previousMonthInterval(before: thisMonth, calendar: calendar, timeZone: timeZone)!
         XCTAssertEqual(calendar.component(.month, from: last.start), 7)
         XCTAssertEqual(calendar.component(.year, from: last.start), 2026)
         XCTAssertEqual(calendar.component(.day, from: last.start), 1)
@@ -92,35 +104,35 @@ final class MonthlyOverloadTests: XCTestCase {
 
     func test_previousMonth_wrapsYearBoundary() {
         let january = date(2026, 1, 15)
-        let thisMonth = MonthlyOverload.monthInterval(containing: january, calendar: calendar)!
-        let last = MonthlyOverload.previousMonthInterval(before: thisMonth, calendar: calendar)!
+        let thisMonth = MonthlyOverload.monthInterval(containing: january, calendar: calendar, timeZone: timeZone)!
+        let last = MonthlyOverload.previousMonthInterval(before: thisMonth, calendar: calendar, timeZone: timeZone)!
         XCTAssertEqual(calendar.component(.year, from: last.start), 2025)
         XCTAssertEqual(calendar.component(.month, from: last.start), 12)
-        XCTAssertTrue(last.contains(date(2025, 12, 31, hour: 23)))
-        XCTAssertFalse(last.contains(date(2026, 1, 1, hour: 0)))
+        XCTAssertTrue(MonthlyOverload.contains(date(2025, 12, 31, hour: 23), in: last))
+        XCTAssertFalse(MonthlyOverload.contains(date(2026, 1, 1, hour: 0), in: last))
     }
 
     func test_windows_includeLastInstantOfMonth_excludeNextMonthStart() {
-        let windows = MonthlyOverload.monthWindows(now: now, calendar: calendar)!
-        XCTAssertTrue(windows.this.contains(date(2026, 8, 31, hour: 23)))
-        XCTAssertFalse(windows.this.contains(date(2026, 9, 1, hour: 0)))
-        XCTAssertTrue(windows.last.contains(date(2026, 7, 31, hour: 23)))
-        XCTAssertFalse(windows.last.contains(date(2026, 8, 1, hour: 0)))
+        let windows = MonthlyOverload.monthWindows(now: now, calendar: calendar, timeZone: timeZone)!
+        XCTAssertTrue(MonthlyOverload.contains(date(2026, 8, 31, hour: 23), in: windows.this))
+        XCTAssertFalse(MonthlyOverload.contains(date(2026, 9, 1, hour: 0), in: windows.this))
+        XCTAssertTrue(MonthlyOverload.contains(date(2026, 7, 31, hour: 23), in: windows.last))
+        XCTAssertFalse(MonthlyOverload.contains(date(2026, 8, 1, hour: 0), in: windows.last))
     }
 
     func test_february_nonLeapLength() {
         let march = date(2026, 3, 10)
-        let thisMonth = MonthlyOverload.monthInterval(containing: march, calendar: calendar)!
-        let feb = MonthlyOverload.previousMonthInterval(before: thisMonth, calendar: calendar)!
-        XCTAssertTrue(feb.contains(date(2026, 2, 28, hour: 23)))
-        XCTAssertFalse(feb.contains(date(2026, 3, 1, hour: 0)))
+        let thisMonth = MonthlyOverload.monthInterval(containing: march, calendar: calendar, timeZone: timeZone)!
+        let feb = MonthlyOverload.previousMonthInterval(before: thisMonth, calendar: calendar, timeZone: timeZone)!
+        XCTAssertTrue(MonthlyOverload.contains(date(2026, 2, 28, hour: 23), in: feb))
+        XCTAssertFalse(MonthlyOverload.contains(date(2026, 3, 1, hour: 0), in: feb))
         XCTAssertEqual(calendar.dateComponents([.day], from: feb.start, to: feb.end).day, 28)
     }
 
     /// `DateInterval.contains` includes `end`. A month window must not: `end` is
     /// the first instant of the next month.
     func test_monthWindow_includesStart_excludesOwnEnd() {
-        let window = MonthlyOverload.monthInterval(containing: now, calendar: calendar)!
+        let window = MonthlyOverload.monthInterval(containing: now, calendar: calendar, timeZone: timeZone)!
         XCTAssertTrue(window.contains(window.start))
         XCTAssertFalse(window.contains(window.end))
         XCTAssertTrue(window.contains(window.end.addingTimeInterval(-1)))
@@ -129,8 +141,8 @@ final class MonthlyOverloadTests: XCTestCase {
     /// Leap-day February stays 29 days. A fix that hardcodes 28 would miss this.
     func test_february_leapYear_includesDay29_excludesMarchStart() {
         let march = date(2024, 3, 10)
-        let thisMonth = MonthlyOverload.monthInterval(containing: march, calendar: calendar)!
-        let feb = MonthlyOverload.previousMonthInterval(before: thisMonth, calendar: calendar)!
+        let thisMonth = MonthlyOverload.monthInterval(containing: march, calendar: calendar, timeZone: timeZone)!
+        let feb = MonthlyOverload.previousMonthInterval(before: thisMonth, calendar: calendar, timeZone: timeZone)!
         XCTAssertTrue(feb.contains(date(2024, 2, 29, hour: 12)))
         XCTAssertFalse(feb.contains(date(2024, 3, 1, hour: 0)))
         XCTAssertFalse(feb.contains(feb.end))
@@ -140,7 +152,7 @@ final class MonthlyOverloadTests: XCTestCase {
     /// America/Denver springs forward on 2026-03-08 (02:00 → 03:00). The skipped
     /// hour stays inside March, and April 1 00:00 does not.
     func test_march_acrossSpringForward_excludesAprilStart() {
-        let march = MonthlyOverload.monthInterval(containing: date(2026, 3, 20), calendar: calendar)!
+        let march = MonthlyOverload.monthInterval(containing: date(2026, 3, 20), calendar: calendar, timeZone: timeZone)!
         let end = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: march.end)
         XCTAssertEqual(end.year, 2026)
         XCTAssertEqual(end.month, 4)
@@ -169,6 +181,62 @@ final class MonthlyOverloadTests: XCTestCase {
             set(220, 12),
         ])
         XCTAssertEqual(best, MonthlyOverload.WorkingSet(weightLbs: 230, reps: 3))
+    }
+
+    func test_groupingTimeZone_usesTheAthleteZoneOrUTC() {
+        let athlete = MonthlyOverload.groupingTimeZone(recorded: ["America/Los_Angeles"])
+        XCTAssertEqual(athlete.identifier, "America/Los_Angeles")
+        let utc = MonthlyOverload.groupingTimeZone(recorded: [])
+        XCTAssertEqual(utc.secondsFromGMT(), 0)
+        let coach = TimeZone(identifier: "Asia/Tokyo")!
+        XCTAssertNotEqual(utc.secondsFromGMT(for: Date(timeIntervalSince1970: 1_700_000_000)), coach.secondsFromGMT(for: Date(timeIntervalSince1970: 1_700_000_000)))
+    }
+
+    func test_monthBoundary_followsTheRecordedZoneNotTheCoachZone() {
+        let instant = ISO8601DateFormatter().date(from: "2026-03-01T07:30:00Z")!
+        let now = ISO8601DateFormatter().date(from: "2026-03-15T18:00:00Z")!
+        let session = MonthlyOverload.SessionInput(
+            date: instant,
+            lifts: [
+                MonthlyOverload.LiftInput(
+                    exerciseID: UUID(uuidString: "11111111-1111-4111-8111-111111111111")!,
+                    exerciseName: "Synthetic Press",
+                    dayTypeName: "Push",
+                    sortOrder: 0,
+                    sets: [set(100, 5)]
+                ),
+            ]
+        )
+        let gregorian = Calendar(identifier: .gregorian)
+        let losAngeles = MonthlyOverload.review(
+            sessions: [session],
+            now: now,
+            calendar: gregorian,
+            timeZone: TimeZone(identifier: "America/Los_Angeles")!
+        )
+        let utc = MonthlyOverload.review(
+            sessions: [session],
+            now: now,
+            calendar: gregorian,
+            timeZone: MonthlyOverload.groupingTimeZone(recorded: [])
+        )
+        XCTAssertEqual(losAngeles.lastMonthWorkoutCount, 1)
+        XCTAssertEqual(losAngeles.thisMonthWorkoutCount, 0)
+        XCTAssertEqual(utc.thisMonthWorkoutCount, 1)
+        XCTAssertEqual(utc.lastMonthWorkoutCount, 0)
+    }
+
+    func test_compare_kilogramDrift_isNotHeavier() {
+        let same = MonthlyOverload.compare(
+            thisMonth: MonthlyOverload.WorkingSet(weightLbs: 185.4, reps: 5),
+            lastMonth: MonthlyOverload.WorkingSet(weightLbs: 185, reps: 5)
+        )
+        XCTAssertEqual(same, .flat)
+        let real = MonthlyOverload.compare(
+            thisMonth: MonthlyOverload.WorkingSet(weightLbs: 185.5, reps: 5),
+            lastMonth: MonthlyOverload.WorkingSet(weightLbs: 185, reps: 5)
+        )
+        XCTAssertEqual(real, .up)
     }
 
     func test_bestSet_sameWeight_higherRepsWins() {
@@ -470,7 +538,7 @@ final class MonthlyOverloadTests: XCTestCase {
     /// A session timestamp equal to this month's start (last month's end) is
     /// this month only. Closed `DateInterval.contains` would count it twice.
     func test_review_sessionExactlyAtMonthStart_countedOnlyInThisMonth() {
-        let windows = MonthlyOverload.monthWindows(now: now, calendar: calendar)!
+        let windows = MonthlyOverload.monthWindows(now: now, calendar: calendar, timeZone: timeZone)!
         XCTAssertEqual(windows.this.start, windows.last.end)
         let liftID = UUID()
         let result = review([
@@ -487,7 +555,7 @@ final class MonthlyOverloadTests: XCTestCase {
     /// Same exclusive boundary across the year: midnight Jan 1 is January, not December.
     func test_review_newYearsMidnight_belongsToJanuaryOnly() {
         let januaryNow = date(2026, 1, 15)
-        let windows = MonthlyOverload.monthWindows(now: januaryNow, calendar: calendar)!
+        let windows = MonthlyOverload.monthWindows(now: januaryNow, calendar: calendar, timeZone: timeZone)!
         let liftID = UUID()
         let result = review([
             session(windows.this.start, lift(id: liftID, name: "New Year", set(185, 5))),
@@ -514,7 +582,7 @@ final class MonthlyOverloadTests: XCTestCase {
             dayType: "Push",
             lifts: [("bench", 230, 5, false)]
         )
-        let result = MonthlyOverload.review(documents: [july, august], now: now, calendar: calendar)
+        let result = MonthlyOverload.review(documents: [july, august], now: now, calendar: calendar, timeZone: timeZone)
         XCTAssertEqual(result.rows.count, 2)
         let bench = result.rows.first { $0.exerciseName.caseInsensitiveCompare("Bench") == .orderedSame }
         XCTAssertEqual(bench?.lastMonth, MonthlyOverload.WorkingSet(weightLbs: 225, reps: 5))
@@ -534,7 +602,7 @@ final class MonthlyOverloadTests: XCTestCase {
             dayType: "Legs",
             lifts: [("Squat", 315, 5, false)]
         )
-        let result = MonthlyOverload.review(documents: [pull, legs], now: now, calendar: calendar)
+        let result = MonthlyOverload.review(documents: [pull, legs], now: now, calendar: calendar, timeZone: timeZone)
         XCTAssertEqual(result.groups.map(\.dayTypeName), ["Pull", "Legs"])
         let row = result.rows.first { $0.exerciseName == "Row" }
         XCTAssertEqual(row?.thisMonth, MonthlyOverload.WorkingSet(weightLbs: 185, reps: 8))

@@ -1,10 +1,3 @@
-//
-//  Exercise.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-02-21.
-//
-
 import Foundation
 import SwiftData
 
@@ -26,9 +19,21 @@ final class Exercise {
     var rotationTrack: String = ""
     /// Per-day list order: "Push:0,Legs:3". Falls back to `sortOrder` when missing.
     var daySortOrdersRaw: String = ""
+    /// 0 means he has not chosen a rest. The seed or the Settings duration applies.
+    var defaultRestSeconds: Int = 0
+    /// Separate from the countdown length. Off means logging does not start a timer.
+    var autoRestEnabled: Bool = true
+    /// True after the old per-lift UserDefaults flag has been copied onto this row.
+    var autoRestCopied: Bool = false
+    /// "" keeps the legacy reading (assist when a set says so, otherwise bar).
+    var loadModeRaw: String = ""
+    /// When on, the lift screen can offer a warm-up ramp. Logging it is still his tap.
+    var suggestWarmupRamp: Bool = false
 
+    /// Nil until a session logs this lift. Do not assign it inside `init`:
+    /// that write rematerializes the shared schema-default id. See init.
     @Relationship(deleteRule: .cascade, inverse: \ExerciseRecord.exercise)
-    var records: [ExerciseRecord]?
+    var records: [ExerciseRecord]? = nil
 
     var recordsArray: [ExerciseRecord] { records ?? [] }
 
@@ -52,10 +57,14 @@ final class Exercise {
         muscleGroupNames.joined(separator: " · ")
     }
 
-    func trainsMuscle(_ name: String) -> Bool {
-        let target = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !target.isEmpty else { return false }
-        return muscleGroupNames.contains { $0.caseInsensitiveCompare(target) == .orderedSame }
+    var loadMode: LoadMode {
+        get { LoadMode(stored: loadModeRaw, isAssisted: false) }
+        set { loadModeRaw = newValue.rawValue }
+    }
+
+    func resolvedRestSeconds(settingsFallback: Int) -> Int {
+        if defaultRestSeconds > 0 { return defaultRestSeconds }
+        return RestSeed.seconds(name: name, muscles: muscleGroup, settingsFallback: settingsFallback)
     }
 
     // MARK: - History helpers
@@ -253,7 +262,14 @@ final class Exercise {
         set { rotationTrack = newValue.rawValue }
     }
 
-    init(
+    /// `var id: UUID = UUID()` is one schema default, applied when backing
+    /// data is created at the end of the designated init. A write inside that
+    /// init is discarded, so every plain `init` shared one id and
+    /// `applyDayPlanSnapshot` trapped. `make` stamps a fresh id after that
+    /// init returns. Callers that already chose an id pin it again after
+    /// `insert` (`ExplicitPersistentID`). Leave `records` nil. Do not add a
+    /// unique constraint — CloudKit V2 has none.
+    static func make(
         name: String,
         dayType: DayType? = nil,
         muscleGroup: String = "",
@@ -261,21 +277,59 @@ final class Exercise {
         isCustom: Bool = false,
         rotationTrack: RotationTrack = .every,
         additionalDayTypes: [DayType] = []
+    ) -> Exercise {
+        let exercise = Exercise(
+            storedName: name,
+            storedDayType: dayType,
+            storedMuscleGroup: muscleGroup,
+            storedSortOrder: sortOrder,
+            storedIsCustom: isCustom,
+            storedRotationTrack: rotationTrack,
+            storedAdditionalDayTypes: additionalDayTypes
+        )
+        exercise.id = UUID()
+        return exercise
+    }
+
+    /// `insert` can put the schema-default id back. Keep the id `make` or the
+    /// caller already chose.
+    func insertPinned(into context: ModelContext) {
+        let chosen = id
+        context.insert(self)
+        id = chosen
+    }
+
+    init(
+        storedName: String,
+        storedDayType: DayType? = nil,
+        storedMuscleGroup: String = "",
+        storedSortOrder: Int = 0,
+        storedIsCustom: Bool = false,
+        storedRotationTrack: RotationTrack = .every,
+        storedAdditionalDayTypes: [DayType] = []
     ) {
-        self.id = UUID()
-        self.name = name
-        let primary = dayType?.rawValue ?? ""
+        self.name = storedName
+        let primary = storedDayType?.rawValue ?? ""
         self.dayType = primary
-        self.extraDayTypes = additionalDayTypes
+        self.extraDayTypes = storedAdditionalDayTypes
             .map(\.rawValue)
             .filter { !$0.isEmpty && $0 != primary }
             .joined(separator: ",")
-        self.muscleGroup = muscleGroup
-        self.sortOrder = sortOrder
-        self.isCustom = isCustom
+        self.muscleGroup = storedMuscleGroup
+        self.sortOrder = storedSortOrder
+        self.isCustom = storedIsCustom
         self.notes = ""
-        self.rotationTrack = rotationTrack.rawValue
+        self.rotationTrack = storedRotationTrack.rawValue
         self.daySortOrdersRaw = ""
-        self.records = []
+    }
+}
+
+/// Snapshot apply, backup restore, and program import already know the row's id.
+/// The schema default can replace an id written before `insert`, so pin again after.
+enum ExplicitPersistentID {
+    static func pin(_ id: UUID, assign: (UUID) -> Void, insert: () -> Void) {
+        assign(id)
+        insert()
+        assign(id)
     }
 }

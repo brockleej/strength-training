@@ -1,9 +1,4 @@
-//
-//  E1RMTrendChart.swift
-//  RockLog
-//
 //  Primary per-lift progress line: one point per session, PR markers.
-//
 
 import SwiftUI
 import Charts

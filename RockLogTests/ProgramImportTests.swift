@@ -10,7 +10,7 @@ import SwiftData
 @testable import RockLog
 
 @MainActor
-final class ProgramImportTests: XCTestCase {
+final class ProgramImportTests: RockLogStoreTestCase {
 
     func test_authoringGuide_coversRequiredFields() {
         let text = ProgramAuthoringGuide.markdown
@@ -26,7 +26,6 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_importSplit_replacesDaysWithoutCreatingPlannedQueue() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         DayTypeRegistry.shared.replaceDays(names: ["Arms"], context: context)
         var document = sampleDocument(firstSession: .now)
@@ -51,7 +50,6 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_importSplit_keepLeavesQueue_removeClearsUnused() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         let program = sampleDocument(firstSession: .now)
         _ = try ProgramImportService.importDocument(program, context: context)
@@ -76,14 +74,6 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_confirmationCopy_isPlainLanguage() {
-        XCTAssertEqual(
-            ProgramImportService.confirmationMessage(weekCount: 8),
-            "Add 8 weeks of planned workouts? History stays. Add keeps leftover planned days. Replace unused plan swaps those leftover days for this file."
-        )
-        XCTAssertEqual(
-            ProgramImportService.confirmationMessage(weekCount: 1),
-            "Add 1 week of planned workouts? History stays. Add keeps leftover planned days. Replace unused plan swaps those leftover days for this file."
-        )
         XCTAssertEqual(PlannedBlockQueue.nextUpLabel(dayName: "Lower"), "Next up: Lower")
         XCTAssertEqual(PlannedBlockQueue.cardSecondary(isNext: true, liftCount: 6), "Next up · 6 lifts")
         XCTAssertEqual(PlannedBlockQueue.cardSecondary(isNext: false, liftCount: 1), "Then · 1 lift")
@@ -109,22 +99,14 @@ final class ProgramImportTests: XCTestCase {
         )
         XCTAssertEqual(todayVM.selectedDayType, .lower)
         XCTAssertNil(todayVM.incompleteWeekPrompt)
-        XCTAssertEqual(ProgramImportService.startThisBlockTodayTitle, "Start this block today")
-        XCTAssertEqual(ProgramImportService.useThisSplitTitle, "Use this as your training split?")
-        XCTAssertEqual(ProgramImportService.useThisSplitConfirmTitle, "Use this split")
-        XCTAssertEqual(ProgramImportService.keepCurrentSplitTitle, "Keep my current split")
         XCTAssertEqual(ListMutationCopy.keepLastDayTitle, "Keep at least one day")
         XCTAssertTrue(ListMutationCopy.keepLastDayMessage.contains("one day"))
         XCTAssertTrue(ListMutationCopy.keepLastDayWithBlockMessage.contains("use it as your split"))
         XCTAssertFalse(ListMutationCopy.keepLastDayMessage.localizedCaseInsensitiveContains("JSON"))
         XCTAssertFalse(ListMutationCopy.keepLastDayWithBlockMessage.localizedCaseInsensitiveContains("DayType"))
         XCTAssertEqual(
-            ProgramImportService.replaceSplitMessage(),
-            "This replaces your current days and the lifts on each day with this block. Your old workouts stay in History."
-        )
-        XCTAssertEqual(
             ProgramImportService.importSplitMessage(),
-            "This replaces your current days and the lifts on each day. History stays."
+            "Your days and the lifts on each day will be replaced by this file. Finished workouts stay in History."
         )
         XCTAssertEqual(ProgramImportService.keepPlannedAfterSplitTitle, "Keep remaining planned workouts?")
         XCTAssertEqual(ProgramImportService.keepPlannedAfterSplitConfirmTitle, "Keep them")
@@ -143,11 +125,6 @@ final class ProgramImportTests: XCTestCase {
         )
         XCTAssertFalse(ProgramImportService.importSplitMessage().localizedCaseInsensitiveContains("JSON"))
         XCTAssertFalse(ProgramImportService.keepPlannedAfterSplitMessage().localizedCaseInsensitiveContains("JSON"))
-        XCTAssertFalse(ProgramImportService.replaceSplitMessage().localizedCaseInsensitiveContains("backup"))
-        XCTAssertFalse(ProgramImportService.replaceSplitMessage().localizedCaseInsensitiveContains("JSON"))
-        XCTAssertFalse(ProgramImportService.confirmationMessage(weekCount: 8).localizedCaseInsensitiveContains("schema"))
-        XCTAssertFalse(ProgramImportService.confirmationMessage(weekCount: 8).localizedCaseInsensitiveContains("JSON"))
-        XCTAssertFalse(ProgramImportService.confirmationMessage(weekCount: 8).localizedCaseInsensitiveContains("dates in the file"))
         let added = ProgramImportSummary(
             blockName: "Demo",
             sessionCount: 8,
@@ -156,12 +133,14 @@ final class ProgramImportTests: XCTestCase {
             skippedDuplicateSessionCount: 0
         )
         XCTAssertEqual(
-            ProgramImportService.resultMessage(summary: added, replacedSplit: false),
-            "Added 8 weeks of planned workouts. Your history is unchanged."
+            ProgramImportService.resultMessage(summary: added, mode: .addToEnd),
+            "Added 8 workouts over 8 weeks to the end of your plan. Your history is unchanged."
         )
-        XCTAssertTrue(
-            ProgramImportService.resultMessage(summary: added, replacedSplit: true)
-                .contains("Your training split now matches this block")
+        var replacedThree = added
+        replacedThree.replacedCount = 3
+        XCTAssertEqual(
+            ProgramImportService.resultMessage(summary: replacedThree, mode: .replaceNext),
+            "Replaced your next 3 workouts with 8 workouts over 8 weeks. Your history is unchanged."
         )
     }
 
@@ -251,10 +230,9 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_merge_doesNotDeleteExistingCompletedSession() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
 
-        let squat = Exercise(name: "Barbell Back Squat", dayType: .legs, muscleGroup: "Quads")
+        let squat = Exercise.make(name: "Barbell Back Squat", dayType: .legs, muscleGroup: "Quads")
         let historyID = UUID()
         let history = WorkoutSession(dayType: .legs, date: Date(timeIntervalSince1970: 1_700_000_000))
         history.id = historyID
@@ -283,11 +261,10 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_import_matchesExistingExerciseByName_withoutDuplicating() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
 
         let existingID = UUID()
-        let bench = Exercise(name: "Barbell Bench Press", dayType: .push, muscleGroup: "Chest")
+        let bench = Exercise.make(name: "Barbell Bench Press", dayType: .push, muscleGroup: "Chest")
         bench.id = existingID
         bench.rotationTrack = RotationTrack.a.rawValue
         context.insert(bench)
@@ -305,17 +282,16 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_staleAutoComplete_doesNotMarkPlannedSessionAsTrained() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: .now)!
 
         let document = sampleDocument(firstSession: yesterday)
         _ = try ProgramImportService.importDocument(document, context: context)
 
-        let vm = WorkoutViewModel(
+        let vm = holdWorkoutViewModel(WorkoutViewModel(
             modelContext: context,
             healthKitService: HealthKitWorkoutService()
-        )
+        ))
         vm.autoCompleteStaleSession()
 
         let plannedID = document.block.sessions[0].id
@@ -335,17 +311,16 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_startToday_loadsTodaysPlanTargetsIncludingWarmups() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         let today = Calendar.current.startOfDay(for: .now)
 
         let document = sampleDocument(firstSession: today)
         _ = try ProgramImportService.importDocument(document, context: context)
 
-        let vm = WorkoutViewModel(
+        let vm = holdWorkoutViewModel(WorkoutViewModel(
             modelContext: context,
             healthKitService: HealthKitWorkoutService()
-        )
+        ))
         XCTAssertNil(vm.activeSession, "planned days must not auto-start")
 
         vm.startSession(dayType: .push, rotationTrack: .a)
@@ -368,17 +343,16 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_startDifferentDayType_doesNotStealPlan() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         let today = Calendar.current.startOfDay(for: .now)
 
         let document = sampleDocument(firstSession: today)
         _ = try ProgramImportService.importDocument(document, context: context)
 
-        let vm = WorkoutViewModel(
+        let vm = holdWorkoutViewModel(WorkoutViewModel(
             modelContext: context,
             healthKitService: HealthKitWorkoutService()
-        )
+        ))
         vm.startSession(dayType: .legs, rotationTrack: .a)
 
         let live = try XCTUnwrap(vm.activeSession)
@@ -395,7 +369,6 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_import_sameDayTypeTwiceInOneWeek_keepsDifferentRosters() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         let monday = Date(timeIntervalSince1970: 1_767_571_200)
         let thursday = monday.addingTimeInterval(3 * 86_400)
@@ -415,7 +388,6 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_import_runningSplit_doesNotResetOrMergeByMonday() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         let start = Date(timeIntervalSince1970: 1_767_571_200)
         let document = runningThreeDayDocument(start: start)
@@ -436,12 +408,11 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_start_usesDatedRoster_notDayPlanUnion() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         let today = Calendar.current.startOfDay(for: .now)
 
-        let conv = Exercise(name: "Conventional Deadlift", dayType: .lower, muscleGroup: "Hamstrings")
-        let rdl = Exercise(name: "Romanian Deadlift", dayType: .lower, muscleGroup: "Hamstrings")
+        let conv = Exercise.make(name: "Conventional Deadlift", dayType: .lower, muscleGroup: "Hamstrings")
+        let rdl = Exercise.make(name: "Romanian Deadlift", dayType: .lower, muscleGroup: "Hamstrings")
         context.insert(conv)
         context.insert(rdl)
         try context.save()
@@ -449,10 +420,10 @@ final class ProgramImportTests: XCTestCase {
         let document = rotatingLowerDocument(dlDate: today, rdlDate: today.addingTimeInterval(3 * 86_400))
         _ = try ProgramImportService.importDocument(document, context: context)
 
-        let vm = WorkoutViewModel(
+        let vm = holdWorkoutViewModel(WorkoutViewModel(
             modelContext: context,
             healthKitService: HealthKitWorkoutService()
-        )
+        ))
         vm.startSession(dayType: .lower, rotationTrack: .a)
 
         let session = try XCTUnwrap(vm.activeSession)
@@ -463,7 +434,6 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_startLower_usesFirstUnused_notLaterDatedLower() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         let today = Calendar.current.startOfDay(for: .now)
         let earlier = Calendar.current.date(byAdding: .day, value: -3, to: today)!
@@ -471,10 +441,10 @@ final class ProgramImportTests: XCTestCase {
         let document = rotatingLowerDocument(dlDate: earlier, rdlDate: today)
         _ = try ProgramImportService.importDocument(document, context: context)
 
-        let vm = WorkoutViewModel(
+        let vm = holdWorkoutViewModel(WorkoutViewModel(
             modelContext: context,
             healthKitService: HealthKitWorkoutService()
-        )
+        ))
         vm.autoCompleteStaleSession(now: today)
         vm.startSession(dayType: .lower, rotationTrack: .a, now: today)
 
@@ -486,10 +456,9 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_wednesdayStart_loadsFirstUnusedThenSecond_noFakeHistory() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.timeZone = TimeZone.current
         let monday = calendar.date(from: DateComponents(year: 2026, month: 8, day: 31))!
         let tuesday = calendar.date(byAdding: .day, value: 1, to: monday)!
         let wednesday = calendar.date(from: DateComponents(year: 2026, month: 9, day: 2, hour: 16))!
@@ -498,10 +467,10 @@ final class ProgramImportTests: XCTestCase {
 
         _ = try ProgramImportService.importDocument(document, context: context)
 
-        let vm = WorkoutViewModel(
+        let vm = holdWorkoutViewModel(WorkoutViewModel(
             modelContext: context,
             healthKitService: HealthKitWorkoutService()
-        )
+        ))
         vm.autoCompleteStaleSession(now: wednesday)
 
         let unusedBefore = PlannedBlockQueue.unusedSessions(
@@ -544,10 +513,9 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_queue_followsFileOrder_notEarlierCalendarDate() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.timeZone = TimeZone.current
         let monday = calendar.date(from: DateComponents(year: 2026, month: 8, day: 31))!
         let thursday = calendar.date(byAdding: .day, value: 3, to: monday)!
         // File lists Conventional first even though its date is later.
@@ -562,16 +530,15 @@ final class ProgramImportTests: XCTestCase {
         XCTAssertEqual(SessionRosterLogic.names(in: unused[0]), ["Conventional Deadlift"])
         XCTAssertEqual(SessionRosterLogic.names(in: unused[1]), ["Romanian Deadlift"])
 
-        let vm = WorkoutViewModel(
+        let vm = holdWorkoutViewModel(WorkoutViewModel(
             modelContext: context,
             healthKitService: HealthKitWorkoutService()
-        )
+        ))
         vm.startSession(dayType: .lower, rotationTrack: .a, now: monday)
         XCTAssertEqual(SessionRosterLogic.names(in: try XCTUnwrap(vm.activeSession)), ["Conventional Deadlift"])
     }
 
-    func test_replaceUnusedPlan_keepsCompletedAndReloadsLeftover() throws {
-        let container = try inMemoryContainer()
+    func test_replaceNext_keepsCompletedAndReloadsLeftover() throws {
         let context = container.mainContext
         let document = rotatingLowerDocument(
             dlDate: .now,
@@ -593,7 +560,7 @@ final class ProgramImportTests: XCTestCase {
         _ = try ProgramImportService.importDocument(
             edited,
             context: context,
-            replaceUnusedPlan: true
+            mode: .replaceNext
         )
 
         let all = try context.fetch(FetchDescriptor<WorkoutSession>())
@@ -605,7 +572,6 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_historicalPush_doesNotRemovePlannedPushFromQueue() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         let document = sampleDocument(firstSession: .now)
         _ = try ProgramImportService.importDocument(document, context: context)
@@ -631,7 +597,6 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_legacySkippedSession_staysInQueue() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: .now)!
         let document = sampleDocument(firstSession: yesterday)
@@ -644,10 +609,10 @@ final class ProgramImportTests: XCTestCase {
         session.planStatus = .skipped
         try context.save()
 
-        let vm = WorkoutViewModel(
+        let vm = holdWorkoutViewModel(WorkoutViewModel(
             modelContext: context,
             healthKitService: HealthKitWorkoutService()
-        )
+        ))
         vm.autoCompleteStaleSession()
         vm.startSession(dayType: .push, rotationTrack: .a)
 
@@ -658,10 +623,9 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_import_keepsFileCalendarDatesByDefault() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        calendar.timeZone = TimeZone.current
         let monday = calendar.date(from: DateComponents(year: 2026, month: 8, day: 31))!
         let thursday = calendar.date(byAdding: .day, value: 3, to: monday)!
         let document = rotatingLowerDocument(dlDate: monday, rdlDate: thursday)
@@ -677,35 +641,153 @@ final class ProgramImportTests: XCTestCase {
         XCTAssertEqual(SessionRosterLogic.names(in: sessions[0]), ["Conventional Deadlift"])
     }
 
-    func test_import_shiftStartToToday_isOptIn() throws {
-        let container = try inMemoryContainer()
-        let context = container.mainContext
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        let monday = calendar.date(from: DateComponents(year: 2026, month: 8, day: 31))!
-        let thursday = calendar.date(byAdding: .day, value: 3, to: monday)!
-        let document = rotatingLowerDocument(dlDate: monday, rdlDate: thursday)
-        let today = calendar.startOfDay(for: Date(timeIntervalSince1970: 1_700_000_000))
+    func test_schemaVersion_acceptsOlderCompatibleFiles_andNamesTheRejectedVersion() throws {
+        XCTAssertTrue(ProgramFormat.accepts(1, current: 2, minimum: 1))
+        XCTAssertFalse(ProgramFormat.accepts(0, current: 2, minimum: 1))
+        XCTAssertFalse(ProgramFormat.accepts(3, current: 2, minimum: 1))
+        XCTAssertTrue(ProgramFormat.accepts(ProgramFormat.schemaVersion))
 
-        _ = try ProgramImportService.importDocument(
-            document,
-            context: context,
-            shiftingStartTo: today
+        let newer = programJSON(schemaVersion: 99)
+        XCTAssertThrowsError(try ProgramCodec.decode(newer)) { error in
+            guard case ProgramDocument.ProgramFormatError.unsupportedVersion(let version) = error else {
+                return XCTFail("expected unsupportedVersion, got \(error)")
+            }
+            XCTAssertEqual(version, 99)
+            let message = error.localizedDescription
+            XCTAssertTrue(message.contains("99"))
+            XCTAssertTrue(message.contains("\(ProgramFormat.schemaVersion)"))
+        }
+
+        let unknown = programJSON(schemaVersion: 0)
+        XCTAssertThrowsError(try ProgramCodec.decode(unknown)) { error in
+            let message = error.localizedDescription
+            XCTAssertTrue(message.contains("0"))
+            XCTAssertTrue(message.contains("\(ProgramFormat.minimumSchemaVersion)"))
+        }
+
+        let current = try ProgramCodec.decode(programJSON(schemaVersion: ProgramFormat.schemaVersion))
+        XCTAssertEqual(current.schemaVersion, ProgramFormat.schemaVersion)
+    }
+
+    func test_import_kilogramFile_keepsTheEnteredNumber() throws {
+        let context = container.mainContext
+        var document = sampleDocument(firstSession: Date(timeIntervalSince1970: 1_800_000_000))
+        document.weightUnit = "kg"
+        document.block.sessions[0].exercises[0].sets[0].weightLbs = 100
+        _ = try ProgramImportService.importDocument(document, context: context)
+        let sets = try context.fetch(FetchDescriptor<SetRecord>())
+        let stamped = try XCTUnwrap(sets.first { $0.enteredValue == 100 })
+        XCTAssertEqual(stamped.enteredUnitRaw, "kg")
+        XCTAssertEqual(stamped.displayValue(in: .kilograms), 100, accuracy: 0.001)
+        XCTAssertEqual(
+            stamped.weightLbs,
+            MassMath.pounds(fromDisplay: 100, unit: .kilograms),
+            accuracy: 0.001
+        )
+    }
+
+    func test_plainDayStamp_decodesOnTheLocalCalendarDay() throws {
+        let json = """
+        {
+          "format": "rocklog.program",
+          "schemaVersion": 1,
+          "exportedAt": "2026-08-31T12:00:00Z",
+          "block": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "name": "Synthetic Block",
+            "startDate": "2026-08-31",
+            "sessions": [
+              {
+                "id": "22222222-2222-4222-8222-222222222222",
+                "date": "2026-08-31",
+                "dayType": "Push",
+                "exercises": []
+              }
+            ]
+          }
+        }
+        """
+        let document = try ProgramCodec.decode(Data(json.utf8))
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = .current
+        let parts = local.dateComponents([.year, .month, .day], from: document.block.sessions[0].date)
+        XCTAssertEqual(parts.year, 2026)
+        XCTAssertEqual(parts.month, 8)
+        XCTAssertEqual(parts.day, 31)
+        let start = local.date(from: DateComponents(year: 2026, month: 8, day: 31))!
+        XCTAssertEqual(document.block.sessions[0].date, start)
+        XCTAssertEqual(document.block.startDate, start)
+    }
+
+    func test_decode_rejectsAFileLargerThanFiveMegabytes() {
+        let data = Data(count: ProgramLimits.maxFileBytes + 1)
+        XCTAssertThrowsError(try ProgramCodec.decode(data)) { error in
+            guard case ProgramDocument.ProgramFormatError.fileTooLarge = error else {
+                return XCTFail("expected fileTooLarge, got \(error)")
+            }
+        }
+    }
+
+    func test_validate_acceptsWeightAndRepBounds() throws {
+        var document = sampleDocument(firstSession: Date(timeIntervalSince1970: 1_800_000_000))
+        document.block.sessions[0].exercises[0].sets[0].weightLbs = 0
+        document.block.sessions[0].exercises[0].sets[0].reps = 0
+        document.block.sessions[0].exercises[0].sets[1].weightLbs = ProgramLimits.maxWeightLbs
+        document.block.sessions[0].exercises[0].sets[1].reps = ProgramLimits.maxReps
+        XCTAssertNoThrow(try ProgramCodec.validateValues(document))
+
+        document.block.sessions[0].exercises[0].sets[0].weightLbs = ProgramLimits.maxWeightLbs + 1
+        XCTAssertThrowsError(try ProgramCodec.validateValues(document)) { error in
+            guard case ProgramDocument.ProgramFormatError.weightOutOfRange = error else {
+                return XCTFail("expected weightOutOfRange, got \(error)")
+            }
+        }
+        document.block.sessions[0].exercises[0].sets[0].weightLbs = 135
+        document.block.sessions[0].exercises[0].sets[0].reps = ProgramLimits.maxReps + 1
+        XCTAssertThrowsError(try ProgramCodec.validateValues(document)) { error in
+            guard case ProgramDocument.ProgramFormatError.repsOutOfRange = error else {
+                return XCTFail("expected repsOutOfRange, got \(error)")
+            }
+        }
+    }
+
+    func test_replaceNext_rejectsOutOfRangeWeight_withoutDeleting() throws {
+        let context = container.mainContext
+        let document = sampleDocument(firstSession: Date(timeIntervalSince1970: 1_800_000_000))
+        _ = try ProgramImportService.importDocument(document, context: context)
+        let plannedID = document.block.sessions[0].id
+
+        var rejected = document
+        rejected.block.sessions[0].exercises[0].sets[0].weightLbs = 10_001
+        XCTAssertThrowsError(
+            try ProgramImportService.importDocument(rejected, context: context, mode: .replaceNext)
         )
 
         let sessions = try context.fetch(FetchDescriptor<WorkoutSession>())
-            .sorted { $0.date < $1.date }
-        XCTAssertTrue(calendar.isDate(sessions[0].date, inSameDayAs: today))
-        let shiftedThursday = calendar.date(byAdding: .day, value: 3, to: today)!
-        XCTAssertTrue(calendar.isDate(sessions[1].date, inSameDayAs: shiftedThursday))
-        XCTAssertFalse(calendar.isDate(sessions[0].date, inSameDayAs: monday))
+        XCTAssertTrue(sessions.contains { $0.id == plannedID && PlannedBlockQueue.isUnused($0) })
+    }
+
+    func test_importSplit_rejectsReps_withoutReplacingTheSplit() throws {
+        let context = container.mainContext
+        insertSplit(names: ["Arms", "Legs"], context: context)
+        var document = sampleDocument(firstSession: Date(timeIntervalSince1970: 1_800_000_000))
+        document.format = ProgramFormat.splitFormatName
+        document.block.sessions[0].exercises[0].sets[0].reps = 500
+        XCTAssertThrowsError(try ProgramImportService.importSplit(document, context: context, removeUnusedPlan: true))
+
+        let days = try context.fetch(
+            FetchDescriptor<SplitDay>(sortBy: [SortDescriptor(\SplitDay.sortOrder)])
+        )
+        XCTAssertEqual(days.map(\.name), ["Arms", "Legs"])
+        let created = try context.fetch(FetchDescriptor<Exercise>())
+            .filter { $0.name == "Barbell Bench Press" }
+        XCTAssertTrue(created.isEmpty)
     }
 
     func test_import_withoutReplace_leavesExistingSplit() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         insertSplit(names: ["Arms", "Legs"], context: context)
-        let curl = Exercise(name: "Barbell Curl", dayType: .arms, muscleGroup: "Biceps")
+        let curl = Exercise.make(name: "Barbell Curl", dayType: .arms, muscleGroup: "Biceps")
         context.insert(curl)
         try context.save()
 
@@ -724,11 +806,10 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_replaceSplit_replacesDaysAndLifts_keepsHistory() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         insertSplit(names: ["Arms", "Legs"], context: context)
 
-        let curl = Exercise(name: "Barbell Curl", dayType: .arms, muscleGroup: "Biceps")
+        let curl = Exercise.make(name: "Barbell Curl", dayType: .arms, muscleGroup: "Biceps")
         let historyID = UUID()
         let history = WorkoutSession(dayType: .arms, date: Date(timeIntervalSince1970: 1_700_000_000))
         history.id = historyID
@@ -756,7 +837,7 @@ final class ProgramImportTests: XCTestCase {
         XCTAssertFalse(days.contains { $0.name == "Arms" || $0.name == "Legs" })
 
         let exercises = try context.fetch(FetchDescriptor<Exercise>())
-        let byName = Dictionary(uniqueKeysWithValues: exercises.map { ($0.name, $0) })
+        let byName = Dictionary(exercises.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
         XCTAssertTrue(byName["Conventional Deadlift"]?.belongs(to: .lower) == true)
         XCTAssertTrue(byName["Romanian Deadlift"]?.belongs(to: .lower) == true)
         XCTAssertTrue(byName["Barbell Bench Press"]?.belongs(to: .push) == true)
@@ -778,7 +859,6 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_delete_refusesLastHomeDay() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         insertSplit(names: ["Push"], context: context)
         try context.save()
@@ -795,7 +875,6 @@ final class ProgramImportTests: XCTestCase {
     }
 
     func test_replaceSplit_fromImportedSessions_matchesFile() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         insertSplit(names: ["Arms"], context: context)
         let start = Date(timeIntervalSince1970: 1_767_571_200)
@@ -829,6 +908,30 @@ final class ProgramImportTests: XCTestCase {
                 )
             )
         }
+    }
+
+    private func programJSON(schemaVersion: Int) -> Data {
+        let json = """
+        {
+          "format": "rocklog.program",
+          "schemaVersion": \(schemaVersion),
+          "exportedAt": "2026-08-31T12:00:00Z",
+          "block": {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "name": "Synthetic Block",
+            "startDate": "2026-08-31",
+            "sessions": [
+              {
+                "id": "22222222-2222-4222-8222-222222222222",
+                "date": "2026-08-31",
+                "dayType": "Push",
+                "exercises": []
+              }
+            ]
+          }
+        }
+        """
+        return Data(json.utf8)
     }
 
     private func sampleDocument(firstSession: Date) -> ProgramDocument {
@@ -1027,20 +1130,6 @@ final class ProgramImportTests: XCTestCase {
                     ]
                 )
             ]
-        )
-    }
-
-    private func inMemoryContainer() throws -> ModelContainer {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        return try ModelContainer(
-            for: Exercise.self,
-            WorkoutSession.self,
-            ExerciseRecord.self,
-            SetRecord.self,
-            SplitDay.self,
-            BodyMetricEntry.self,
-            TrainingBlock.self,
-            configurations: config
         )
     }
 }

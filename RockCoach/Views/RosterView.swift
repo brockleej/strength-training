@@ -1,8 +1,3 @@
-//
-//  RosterView.swift
-//  RockCoach
-//
-
 import SwiftUI
 import SwiftData
 import UniformTypeIdentifiers
@@ -12,6 +7,8 @@ struct RosterView: View {
     @Environment(ImportInbox.self) private var inbox
     @Query(sort: \CoachClient.displayName) private var clients: [CoachClient]
 
+    @State private var appearance = CoachAppearanceStore.shared
+    @State private var showAppearance = false
     @State private var isImporting = false
     @State private var draftClientName = ""
     @State private var showAddClient = false
@@ -39,6 +36,7 @@ struct RosterView: View {
                 }
             }
             .background(Color.coach.bg.ignoresSafeArea())
+            .tint(appearance.theme.accent)
             .navigationTitle("RockCoach")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
@@ -51,6 +49,15 @@ struct RosterView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
+                        showAppearance = true
+                    } label: {
+                        Image(systemName: "paintpalette")
+                    }
+                    .accessibilityLabel("Appearance")
+                    .accessibilityIdentifier("coach.appearance")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
                         newClientName = ""
                         showAddClient = true
                     } label: {
@@ -58,6 +65,19 @@ struct RosterView: View {
                     }
                     .accessibilityLabel("Add client")
                 }
+            }
+            .sheet(isPresented: $showAppearance) {
+                NavigationStack {
+                    CoachAppearanceView()
+                        .toolbar {
+                            ToolbarItem(placement: .confirmationAction) {
+                                Button("Done") { showAppearance = false }
+                                    .accessibilityIdentifier("coach.appearance.done")
+                            }
+                        }
+                }
+                .preferredColorScheme(.dark)
+                .tint(appearance.theme.accent)
             }
             .fileImporter(
                 isPresented: $isImporting,

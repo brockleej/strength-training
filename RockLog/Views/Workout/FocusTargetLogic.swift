@@ -1,11 +1,6 @@
-//
-//  FocusTargetLogic.swift
-//  RockLog
-//
 //  Derives the Focus steppers' initial values + target dress from the
 //  progression suggestion. `.consistent` dresses the WEIGHT stepper,
 //  `.improving` dresses the REPS stepper, everything else is neutral.
-//
 
 import Foundation
 
@@ -47,7 +42,7 @@ enum FocusTargetLogic {
         sessionLast: SessionLastSet? = nil,
         /// Last session’s set for the *next* set number (1-based index into prior session).
         historicalSet: SessionLastSet? = nil,
-        prefillMode: SetPrefillMode = SetPrefillPreferences.defaultMode,
+        prefillMode: SetPrefillMode = FixedSettings.setPrefillMode,
         preferAssistance: Bool = false,
         bodyWeightLbs: Double = 0
     ) -> Prefill {

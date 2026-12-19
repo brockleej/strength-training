@@ -1,14 +1,7 @@
-//
-//  WorkoutViewModel.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-02-21.
-//
-
 import SwiftUI
 import SwiftData
 
-/// Everything PRCelebrationView renders. Value snapshot — safe across dismissal.
+/// Everything the PR banner on Focus shows. Value snapshot — safe across dismissal.
 struct PRCelebrationContext: Identifiable, Equatable {
     let id = UUID()
     let exerciseName: String
@@ -19,6 +12,47 @@ struct PRCelebrationContext: Identifiable, Equatable {
     let previousReps: Int
     let previousDateLabel: String   // "3 wk ago"
     let weightDelta: Double
+}
+
+/// One logged set, kept long enough for the Undo toast to put it back.
+struct DeletedSetUndo: Equatable {
+    let exerciseID: UUID
+    let modeRaw: String
+    let setNumber: Int
+    let weightLbs: Double
+    let reps: Int
+    let isWarmup: Bool
+    let isEachSide: Bool
+    let isAssisted: Bool
+    let isTarget: Bool
+    let completedAt: Date
+    let loadModeRaw: String
+    let offeredWeightLbs: Double?
+    let bodyWeightUsedLbs: Double
+    let plannedRestSeconds: Int
+    let actualRestSeconds: Int
+    let enteredUnitRaw: String
+    let enteredValue: Double
+
+    init(set: SetRecord, exerciseID: UUID, modeRaw: String) {
+        self.exerciseID = exerciseID
+        self.modeRaw = modeRaw
+        self.setNumber = set.setNumber
+        self.weightLbs = set.weightLbs
+        self.reps = set.reps
+        self.isWarmup = set.isWarmup
+        self.isEachSide = set.isEachSide
+        self.isAssisted = set.isAssisted
+        self.isTarget = set.isTarget
+        self.completedAt = set.completedAt
+        self.loadModeRaw = set.loadModeRaw
+        self.offeredWeightLbs = set.offeredWeightLbs
+        self.bodyWeightUsedLbs = set.bodyWeightUsedLbs
+        self.plannedRestSeconds = set.plannedRestSeconds
+        self.actualRestSeconds = set.actualRestSeconds
+        self.enteredUnitRaw = set.enteredUnitRaw
+        self.enteredValue = set.enteredValue
+    }
 }
 
 @Observable
@@ -47,7 +81,7 @@ final class WorkoutViewModel {
     var selectedMode: TrainingMode = .highWeightLowReps
     var sessionPendingEffortRating: WorkoutSession?
     /// Set when a just-logged set breaks the exercise's all-time e1RM record —
-    /// FocusView presents PRCelebrationView from this.
+    /// FocusView shows the PR banner from this.
     var pendingCelebration: PRCelebrationContext?
     /// Re-fire guard: one celebration per exercise per session (spec §6.2).
     private var celebratedExerciseIDsThisSession: Set<UUID> = []
@@ -59,16 +93,21 @@ final class WorkoutViewModel {
     var targetRestSeconds: Double = Double(RestTimerPreferences.targetSeconds)
     /// Absolute end of the current countdown; nil when not resting.
     var restEndDate: Date? = nil {
-        didSet {
-            syncRestCountdownMonitor()
-            // Clear any legacy rest-timer local notifications (ticks are audio-only now).
-            RestTimerNotificationScheduler.reschedule(endDate: restEndDate)
-        }
+        didSet { syncRestCountdownMonitor() }
     }
+    /// Rest between two circuit rounds. Uses the same countdown as any lift; Focus shows
+    /// the round-complete panel while this is set and the rest is running.
+    var circuitBreak: CircuitBreak? = nil
     /// Bumped when a per-exercise rest on/off changes so Focus re-renders.
     var restTimerPreferenceEpoch: Int = 0
     /// Bumped when sets are added/updated/removed so Focus re-reads SwiftData.
     var setMutationEpoch: Int = 0
+    /// Set just removed. The toast offers Undo until this clears.
+    var pendingSetUndo: DeletedSetUndo?
+    /// How long the Undo toast stays up. Tests shorten it.
+    var setUndoSeconds: TimeInterval = 5
+    private var setUndoTask: Task<Void, Never>?
+    private var setUndoGeneration = 0
     /// True when every lift is marked done — UI asks to finish the workout.
     var offerFinishWorkout: Bool = false
 
@@ -81,12 +120,61 @@ final class WorkoutViewModel {
     /// ContentView flips to the Workout tab when this becomes true.
     var wantsFocusOnWorkoutTab: Bool = false
 
-    /// Whole seconds already announced (5…1) so we don’t double-beep.
-    private var announcedRestSeconds: Set<Int> = []
-    private var restDoneAnnounced = false
+    var restExerciseName: String = "Rest"
+    private var restAlert: RestAlertState?
+    /// The workout list asks for the reorder sheet. Focus and the list share it.
+    var presentSessionReorder = false
+    /// Same-weight carry for the live session. Not stored. A finished-workout edit leaves this empty.
+    var carryByExercise: [UUID: SessionCarryState] = [:]
     private var restMonitorTask: Task<Void, Never>?
     /// GCD timer survives better than Task.sleep when the app is backgrounded with audio.
     private var restDispatchTimer: DispatchSourceTimer?
+    /// Unstructured work that can reach `modelContext.save()` after this object’s store is gone.
+    /// Each finish keeps its own save. A later finish does not cancel an earlier one.
+    private var finishSaveTasks: [UUID: Task<Void, Never>] = [:]
+    private var deferredPlannedStartTask: Task<Void, Never>?
+    private var deferredReplaceTask: Task<Void, Never>?
+    private var healthKitFollowUpTask: Task<Void, Never>?
+    private static var liveInstances: [LiveInstance] = []
+    #if DEBUG
+    /// Tests can set this to false to let a deferred save run after tearDown.
+    nonisolated(unsafe) static var cancelsDeferredSaves = true
+    /// Set by the test observer. "-" outside a test.
+    nonisolated(unsafe) static var diagnosticTestName = "-"
+
+    nonisolated static func rlDiag(_ event: String, vm: ObjectIdentifier) {
+        print("[RLDIAG] \(event) vm=\(vm) test=\(diagnosticTestName)")
+    }
+    #endif
+
+    /// Release always cancels. Debug builds read `cancelsDeferredSaves`.
+    private nonisolated static var shouldCancelDeferredSaves: Bool {
+        #if DEBUG
+        cancelsDeferredSaves
+        #else
+        true
+        #endif
+    }
+
+    /// `Task.isCancelled` stops the save when deferred saves are cancelled.
+    private nonisolated static func deferredSaveProceeds(
+        cancelled: Bool,
+        alive: Bool,
+        event: String,
+        vm: ObjectIdentifier
+    ) -> Bool {
+        let proceed = (!shouldCancelDeferredSaves || !cancelled) && alive
+        #if DEBUG
+        rlDiag("\(event) proceed=\(proceed) cancelled=\(cancelled) alive=\(alive)", vm: vm)
+        #else
+        _ = (event, vm)
+        #endif
+        return proceed
+    }
+
+    private struct LiveInstance {
+        weak var viewModel: WorkoutViewModel?
+    }
 
     var isResting: Bool {
         guard let end = restEndDate else { return false }
@@ -98,63 +186,102 @@ final class WorkoutViewModel {
         return max(0, end.timeIntervalSinceNow)
     }
 
-    /// Per-exercise preference (persists across sessions for that lift).
+    /// Per-exercise auto-start. The countdown length is a different control.
     func isRestTimerEnabled(for exercise: Exercise) -> Bool {
-        RestTimerPreferences.isEnabled(forExercise: exercise.id)
+        if RestPreferenceMigration.copyIfNeeded(exercise) {
+            ModelSave.logged(modelContext, action: "WorkoutViewModel")
+        }
+        return exercise.autoRestEnabled
     }
 
-    /// After logging a set on `exercise` — only starts rest if that lift has timer on.
+    func restSeconds(for exercise: Exercise) -> Int {
+        exercise.resolvedRestSeconds(settingsFallback: RestTimerPreferences.targetSeconds)
+    }
+
+    /// After logging a set. A master switch that is off, or this lift's switch, skips the start.
+    /// A countdown already running for another lift is left alone.
     func startRestAfterSet(for exercise: Exercise) {
-        if isRestTimerEnabled(for: exercise) {
-            RestTimerSoundService.prepareIfNeeded()
-            RestTimerSoundService.startBackgroundKeepAlive()
-            restEndDate = Date.now.addingTimeInterval(targetRestSeconds)
-        }
-        // Timer off for this exercise: leave any active countdown running
-        // (e.g. you hopped to a mid-superset lift while still resting from the last group).
+        guard RestTimerPreferences.isEnabled, isRestTimerEnabled(for: exercise) else { return }
+        beginRest(seconds: Double(restSeconds(for: exercise)), exercise: exercise)
     }
 
-    /// Toggle rest auto-start for this exercise only; remembers the choice next time.
-    func toggleRestTimer(for exercise: Exercise) {
-        let next = !isRestTimerEnabled(for: exercise)
-        RestTimerPreferences.setEnabled(next, forExercise: exercise.id)
+    /// The switch is its own control. The countdown, −15, +15, and Skip do not call this.
+    func setRestTimerEnabled(_ enabled: Bool, for exercise: Exercise) {
+        _ = RestPreferenceMigration.copyIfNeeded(exercise)
+        guard exercise.autoRestEnabled != enabled else { return }
+        exercise.autoRestEnabled = enabled
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
         restTimerPreferenceEpoch &+= 1
-        // Turning off on this lift cancels a running countdown (you’re not resting).
-        if !next {
+        if !enabled {
+            skipRest()
+        }
+    }
+
+    /// ±15 by default. Shortening past zero clears the countdown.
+    func addRestTime(_ seconds: Double = 15) {
+        guard var state = restAlert else {
+            if seconds > 0 { startRest(seconds: seconds) }
+            return
+        }
+        let effects = RestAlertPolicy.onNudge(&state, seconds: seconds, now: .now)
+        restAlert = state
+        if state.endDate.timeIntervalSinceNow <= 0 {
             restEndDate = nil
+            restAlert = nil
+        } else {
+            restEndDate = state.endDate
         }
+        RestAlertRuntime.apply(effects, exerciseName: restExerciseName)
     }
 
-    /// Adjust a running countdown, or start one when idle and `seconds` is positive.
-    /// Negative deltas shorten rest; if the end would be in the past, rest clears.
-    func addRestTime(_ seconds: Double = 30) {
-        if let current = restEndDate {
-            // Extending/shortening — allow the countdown window to fire again later.
-            announcedRestSeconds = []
-            restDoneAnnounced = false
-            let newEnd = current.addingTimeInterval(seconds)
-            if newEnd <= .now {
-                restEndDate = nil
-            } else {
-                restEndDate = newEnd
-            }
-        } else if seconds > 0 {
-            startRest(seconds: seconds)
-        }
-    }
-
-    /// Manual start (or restart) of the session rest countdown.
-    func startRest(seconds: Double? = nil) {
+    /// Manual start. Works when auto-rest for this lift is off.
+    func startRest(seconds: Double? = nil, exercise: Exercise? = nil) {
         let duration = max(1, seconds ?? targetRestSeconds)
-        RestTimerSoundService.prepareIfNeeded()
-        RestTimerSoundService.startBackgroundKeepAlive()
-        announcedRestSeconds = []
-        restDoneAnnounced = false
-        restEndDate = Date.now.addingTimeInterval(duration)
+        beginRest(seconds: duration, exercise: exercise)
     }
 
     func skipRest() {
+        circuitBreak = nil
+        if var state = restAlert {
+            let effects = RestAlertPolicy.onSkip(&state)
+            restAlert = nil
+            RestAlertRuntime.apply(effects, exerciseName: restExerciseName)
+        } else {
+            RestTimerNotificationScheduler.cancelBackup()
+            RestActivityController.endAll()
+        }
         restEndDate = nil
+    }
+
+    /// Stops a rest everywhere: the countdown and its ticks, the circuit panel,
+    /// the pending "Rest is over" notification, any Live Activity, and the chirp
+    /// and its duck (so an audiobook comes back up). Finish, cancel, delete,
+    /// history edits and restore call this. They used to clear only the
+    /// on-screen countdown, so the end notification still sounded after Finish
+    /// (Lee t365u, Nov 30 2026; since a6f5c87).
+    func endRestCompletely() {
+        restMonitorTask?.cancel()
+        restMonitorTask = nil
+        restAlert = nil
+        circuitBreak = nil
+        restEndDate = nil
+        RestAlertRuntime.endRest()
+    }
+
+    private func beginRest(seconds: Double, exercise: Exercise?) {
+        let now = Date()
+        restExerciseName = exercise?.name ?? "Rest"
+        let state = RestAlertState.started(now: now, duration: max(1, seconds))
+        restAlert = state
+        RestTimerSoundService.prepareIfNeeded()
+        restEndDate = state.endDate
+        targetRestSeconds = max(1, seconds)
+        RestAlertRuntime.apply(RestAlertPolicy.onStart(state, tick: RestAlertRuntime.tickContext(now: now)), exerciseName: restExerciseName)
+    }
+
+    private func silenceRestIfCallConnected() {
+        guard RestCallMonitor.shared.hasConnectedCall, let state = restAlert else { return }
+        RestAlertRuntime.apply(RestAlertPolicy.onCallBegan(state), exerciseName: restExerciseName)
     }
 
     // MARK: - Rest countdown audio monitor
@@ -164,17 +291,10 @@ final class WorkoutViewModel {
         restMonitorTask = nil
         restDispatchTimer?.cancel()
         restDispatchTimer = nil
-        announcedRestSeconds = []
-        restDoneAnnounced = false
 
-        guard restEndDate != nil else {
-            RestTimerSoundService.stopBackgroundKeepAlive()
-            return
-        }
+        guard restEndDate != nil else { return }
 
-        // Keep the process eligible to run while the screen is locked.
         RestTimerSoundService.prepareIfNeeded()
-        RestTimerSoundService.startBackgroundKeepAlive()
 
         let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .userInitiated))
         timer.schedule(deadline: .now(), repeating: .milliseconds(150), leeway: .milliseconds(50))
@@ -188,30 +308,20 @@ final class WorkoutViewModel {
     }
 
     private func pollRestCountdownAudio() {
-        guard let end = restEndDate else { return }
-        let remaining = end.timeIntervalSinceNow
-
-        if remaining <= 0 {
-            if !restDoneAnnounced {
-                restDoneAnnounced = true
-                RestTimerSoundService.playComplete()
-                // Clear so UI stops “resting”; keep a beat so the long chirp isn’t cut.
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-                    if let end = self?.restEndDate, end.timeIntervalSinceNow <= 0 {
-                        self?.restEndDate = nil
-                    }
-                }
-            }
-            return
+        guard restEndDate != nil, var state = restAlert else { return }
+        let effects = RestAlertPolicy.onTick(&state, tick: RestAlertRuntime.tickContext(now: .now))
+        restAlert = state
+        RestAlertRuntime.apply(effects, exerciseName: restExerciseName)
+        guard effects.endActivity else { return }
+        // Leave the end date up long enough for the chirp to start, then clear the card.
+        restMonitorTask?.cancel()
+        restMonitorTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled, let self, let end = self.restEndDate, end.timeIntervalSinceNow <= 0 else { return }
+            self.restAlert = nil
+            self.restEndDate = nil
+            self.circuitBreak = nil
         }
-
-        // Ceiling whole seconds still left: 5.01 → 6 until drop below 5.0… we want
-        // tick when we *enter* each second band 5…1 (first time remaining ≤ N).
-        let whole = Int(ceil(remaining - 0.001))
-        guard whole >= 1, whole <= RestTimerSoundService.tickWindow else { return }
-        guard !announcedRestSeconds.contains(whole) else { return }
-        announcedRestSeconds.insert(whole)
-        RestTimerSoundService.playCountdownTick(remainingWholeSeconds: whole)
     }
 
     // MARK: - Cancel / Abandon Workout State
@@ -221,7 +331,7 @@ final class WorkoutViewModel {
     private var pendingAction: PendingAction?
     private var healthKitDecisionMade = false
 
-    private enum PendingAction {
+    private enum PendingAction: Sendable {
         case cancelOnly
         case replaceWith(DayType, RotationTrack)
     }
@@ -229,11 +339,23 @@ final class WorkoutViewModel {
     init(modelContext: ModelContext, healthKitService: HealthKitWorkoutService) {
         self.modelContext = modelContext
         self.healthKitService = healthKitService
+        Self.liveInstances.removeAll { $0.viewModel == nil }
+        Self.liveInstances.append(LiveInstance(viewModel: self))
         healthKitService.checkAuthorization()
         healthKitService.cleanUpOrphanedState()
+        _ = GymLibrary.ensureHome(in: modelContext)
+        RestCallMonitor.shared.start()
+        RestCallMonitor.shared.onChange = { [weak self] in
+            self?.silenceRestIfCallConnected()
+        }
         resolveSessionState()
         if let session = activeSession, !isProtectedHistorySession(session) {
             Task { await healthKitService.recoverOrStartIfNeeded() }
+        } else {
+            // A rest lives only in memory. With no open workout after a relaunch,
+            // a leftover end notification or Live Activity belongs to a finished
+            // or discarded workout, so clear it. Audio is left alone at launch.
+            RestAlertRuntime.endRest(stopSound: false)
         }
     }
 
@@ -262,9 +384,27 @@ final class WorkoutViewModel {
         activeSession = try? modelContext.fetch(descriptor).first
     }
 
+    /// A live workout that crossed midnight stays open until this long after the last logged set.
+    static let staleLoggedWorkoutInterval: TimeInterval = 6 * 60 * 60
+
+    static func latestAthleteSetDate(_ session: WorkoutSession) -> Date? {
+        session.exerciseRecordsArray
+            .flatMap { record in
+                record.setsArray.filter { !$0.isTarget }.map(\.completedAt)
+            }
+            .max()
+    }
+
+    static func shouldCompleteStaleLoggedSession(lastLoggedAt: Date, now: Date) -> Bool {
+        now.timeIntervalSince(lastLoggedAt) >= staleLoggedWorkoutInterval
+    }
+
     /// Auto-complete unfinished *live* sessions from previous days.
+    /// A session with logged sets completes only after `staleLoggedWorkoutInterval`
+    /// since the last non-target set, so a workout that crosses midnight stays open.
     /// Unused planned sessions stay queued — never skipped, never History.
-    /// Empty live sessions (no sets) are deleted so History stays clean.
+    /// Empty live sessions (no sets) from a previous day are deleted so History stays clean.
+    /// Today's empty live session is not in this query.
     func autoCompleteStaleSession(now: Date = .now) {
         let startOfToday = Calendar.current.startOfDay(for: now)
 
@@ -284,8 +424,11 @@ final class WorkoutViewModel {
                 }
                 let hasSets = Self.hasAthleteLoggedSets(session)
                 if hasSets {
-                    session.isCompleted = true
-                    SessionMath.stampDuration(on: session, liveElapsed: 0, now: now)
+                    let lastLoggedAt = Self.latestAthleteSetDate(session) ?? session.date
+                    if Self.shouldCompleteStaleLoggedSession(lastLoggedAt: lastLoggedAt, now: now) {
+                        session.isCompleted = true
+                        SessionMath.stampDuration(on: session, liveElapsed: 0, now: now)
+                    }
                 } else if session.trainingBlock != nil {
                     session.planStatus = .planned
                     session.isCompleted = false
@@ -293,13 +436,8 @@ final class WorkoutViewModel {
                     modelContext.delete(session)
                 }
             }
-            try? modelContext.save()
+            ModelSave.logged(modelContext, action: "WorkoutViewModel")
         }
-    }
-
-    /// First unused session in the imported block (file order).
-    func nextUnusedPlannedSession() -> WorkoutSession? {
-        PlannedBlockQueue.nextUnused(in: allIncompleteSessions())
     }
 
     /// Earliest unused planned row of this day type (file order). Avoids a duplicate live session.
@@ -312,12 +450,7 @@ final class WorkoutViewModel {
         guard PlannedBlockQueue.isUnused(session) else { return }
         modelContext.delete(session)
         pruneEmptyTrainingBlocks()
-        try? modelContext.save()
-    }
-
-    /// Drop every leftover planned day. Finished workouts stay.
-    func deleteAllUnusedPlannedSessions() {
-        ProgramImportService.removeUnusedPlannedSessions(context: modelContext)
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
     }
 
     private func pruneEmptyTrainingBlocks() {
@@ -327,20 +460,16 @@ final class WorkoutViewModel {
         }
     }
 
-    /// Unused planned sessions, queue order (includes past calendar dates).
-    func unusedPlannedSessions(limit: Int = 8) -> [WorkoutSession] {
-        let unused = PlannedBlockQueue.unusedSessions(in: allIncompleteSessions())
-        return Array(unused.prefix(limit))
-    }
-
     func startSession(dayType: DayType, rotationTrack: RotationTrack? = nil, now: Date = .now) {
+        GymAccessStore.shared.noteWorkoutStarted()
         // Resume a suspended session of the same type
         if let suspended = suspendedSession, suspended.day == dayType {
             activeSession = suspended
-            // Honor the track chosen on Today if the user flipped A/B before resume.
-            if let rotationTrack {
+            // Ad-hoc days honor the A/B picker. A planned session keeps the track
+            // stored at import, including after it has been started and parked.
+            if let rotationTrack, !Self.keepsImportedRotationTrack(suspended) {
                 suspended.track = rotationTrack
-                try? modelContext.save()
+                ModelSave.logged(modelContext, action: "WorkoutViewModel")
             }
             suspendedSession = nil
             // Historical re-open never had a live HK session.
@@ -362,13 +491,14 @@ final class WorkoutViewModel {
     }
 
     /// Start a specific queued planned session (not only the next unused).
-    func startPlannedSession(_ session: WorkoutSession, rotationTrack: RotationTrack? = nil, now: Date = .now) {
+    ///
+    /// `rotationTrack` is ignored. Today used to pass the A/B picker (often A,
+    /// and hidden when no library lifts are tagged), which replaced the label
+    /// stored on the imported session. Ad-hoc days still use `startSession`.
+    func startPlannedSession(_ session: WorkoutSession, rotationTrack _: RotationTrack? = nil, now: Date = .now) {
+        GymAccessStore.shared.noteWorkoutStarted()
         if let suspended = suspendedSession, suspended.id == session.id {
             activeSession = suspended
-            if let rotationTrack {
-                suspended.track = rotationTrack
-                try? modelContext.save()
-            }
             suspendedSession = nil
             if !isProtectedHistorySession(suspended) {
                 healthKitService.resumeWorkout()
@@ -380,18 +510,30 @@ final class WorkoutViewModel {
             suspendedSession = nil
         }
         clearRevisiting()
-        let track = rotationTrack ?? suggestedRotationTrack(for: session.day)
-        activatePlannedSession(session, rotationTrack: track, now: now)
+        activatePlannedSession(session, now: now)
     }
 
-    func abandonSuspendedAndStart(planned session: WorkoutSession, rotationTrack: RotationTrack) {
+    /// Replace a parked workout with this planned session. The session keeps its stored A/B label.
+    func abandonSuspendedAndStart(planned session: WorkoutSession) {
         if let suspended = suspendedSession {
             releaseParkedSession(suspended, discardLiveWork: true)
             suspendedSession = nil
         }
         clearRevisiting()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            self?.activatePlannedSession(session, rotationTrack: rotationTrack, now: .now)
+        let vmID = ObjectIdentifier(self)
+        if Self.shouldCancelDeferredSaves {
+            deferredPlannedStartTask?.cancel()
+        }
+        deferredPlannedStartTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            let cancelled = Task.isCancelled
+            guard Self.deferredSaveProceeds(
+                cancelled: cancelled,
+                alive: self != nil,
+                event: "activatePlannedSession",
+                vm: vmID
+            ), let self else { return }
+            self.activatePlannedSession(session, now: .now)
         }
     }
 
@@ -417,7 +559,7 @@ final class WorkoutViewModel {
     func setSessionRotationTrack(_ track: RotationTrack) {
         guard let session = activeSession else { return }
         session.track = track
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
     }
 
     /// Move the active session to the background without completing it.
@@ -428,7 +570,7 @@ final class WorkoutViewModel {
             // Never flip isCompleted; session already remains in History.
             activeSession = nil
             clearRevisiting()
-            restEndDate = nil
+            endRestCompletely()
             return
         }
         suspendedSession = session
@@ -456,9 +598,22 @@ final class WorkoutViewModel {
             suspendedSession = nil
         }
         clearRevisiting()
+        endRestCompletely()
         // Delay to let the first confirmation dialog dismiss before potentially showing the HealthKit one.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            self?.resolveHealthKitDisposal(.replaceWith(dayType, rotationTrack))
+        let vmID = ObjectIdentifier(self)
+        if Self.shouldCancelDeferredSaves {
+            deferredReplaceTask?.cancel()
+        }
+        deferredReplaceTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(350))
+            let cancelled = Task.isCancelled
+            guard Self.deferredSaveProceeds(
+                cancelled: cancelled,
+                alive: self != nil,
+                event: "resolveHealthKitDisposal",
+                vm: vmID
+            ), let self else { return }
+            self.resolveHealthKitDisposal(.replaceWith(dayType, rotationTrack))
         }
     }
 
@@ -484,7 +639,7 @@ final class WorkoutViewModel {
             wasRevisit = isRevisitingSavedSession
         }
         clearRevisiting()
-        restEndDate = nil
+        endRestCompletely()
         // Revisit edits never started a new HealthKit workout.
         if wasRevisit { return }
         resolveHealthKitDisposal(.cancelOnly)
@@ -513,7 +668,7 @@ final class WorkoutViewModel {
         if session.trainingBlock != nil && !Self.hasAthleteLoggedSets(session) {
             session.planStatus = .planned
             session.isCompleted = false
-            try? modelContext.save()
+            ModelSave.logged(modelContext, action: "WorkoutViewModel")
             return
         }
         let hasSets = Self.hasAthleteLoggedSets(session)
@@ -522,7 +677,7 @@ final class WorkoutViewModel {
         } else {
             modelContext.delete(session)
         }
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
     }
 
     /// Target rows from an imported plan do not count as trained work.
@@ -541,9 +696,21 @@ final class WorkoutViewModel {
         healthKitDecisionMade = true
         let action = pendingAction
         pendingAction = nil
-        Task {
-            await healthKitService.endWorkout()
-            await MainActor.run { [weak self] in self?.completePendingAction(action) }
+        let service = healthKitService
+        let vmID = ObjectIdentifier(self)
+        if Self.shouldCancelDeferredSaves {
+            healthKitFollowUpTask?.cancel()
+        }
+        healthKitFollowUpTask = Task { @MainActor [weak self] in
+            _ = await service.endWorkout()
+            let cancelled = Task.isCancelled
+            guard Self.deferredSaveProceeds(
+                cancelled: cancelled,
+                alive: self != nil,
+                event: "completePendingAction",
+                vm: vmID
+            ), let self else { return }
+            self.completePendingAction(action)
         }
     }
 
@@ -551,9 +718,21 @@ final class WorkoutViewModel {
         healthKitDecisionMade = true
         let action = pendingAction
         pendingAction = nil
-        Task {
-            await healthKitService.discardWorkout()
-            await MainActor.run { [weak self] in self?.completePendingAction(action) }
+        let service = healthKitService
+        let vmID = ObjectIdentifier(self)
+        if Self.shouldCancelDeferredSaves {
+            healthKitFollowUpTask?.cancel()
+        }
+        healthKitFollowUpTask = Task { @MainActor [weak self] in
+            await service.discardWorkout()
+            let cancelled = Task.isCancelled
+            guard Self.deferredSaveProceeds(
+                cancelled: cancelled,
+                alive: self != nil,
+                event: "completePendingAction",
+                vm: vmID
+            ), let self else { return }
+            self.completePendingAction(action)
         }
     }
 
@@ -576,9 +755,21 @@ final class WorkoutViewModel {
             healthKitDecisionMade = false
             showHealthKitKeepPrompt = true
         } else {
-            Task {
-                await healthKitService.discardWorkout()
-                await MainActor.run { [weak self] in self?.completePendingAction(action) }
+            let service = healthKitService
+            let vmID = ObjectIdentifier(self)
+            if Self.shouldCancelDeferredSaves {
+                healthKitFollowUpTask?.cancel()
+            }
+            healthKitFollowUpTask = Task { @MainActor [weak self] in
+                await service.discardWorkout()
+                let cancelled = Task.isCancelled
+                guard Self.deferredSaveProceeds(
+                    cancelled: cancelled,
+                    alive: self != nil,
+                    event: "completePendingAction",
+                    vm: vmID
+                ), let self else { return }
+                self.completePendingAction(action)
             }
         }
     }
@@ -596,6 +787,7 @@ final class WorkoutViewModel {
     func finishSession() {
         guard let session = activeSession else { return }
         let wasRevisit = isProtectedHistorySession(session)
+        if !wasRevisit { learnStacks(from: session) }
         // History edits stay completed the whole time; live sessions complete here.
         if !session.isCompleted {
             session.isCompleted = true
@@ -609,12 +801,12 @@ final class WorkoutViewModel {
         let capturedSession = session
         pendingCoachShare = !wasRevisit && CoachAthletePreferences.shouldOfferAfterFinish
         clearRevisiting()
-        restEndDate = nil
+        endRestCompletely()
         // Don't nil activeSession here — keep the workout screen visible as a
         // stable backdrop while the effort-rating sheet and summary cover show.
         // The summary's Done/View Details handlers clear it so no intermediate
         // screens flash.
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
         HapticService.workoutCompleted()
 
         // Re-saving a historical workout: no new HealthKit session / effort prompt.
@@ -627,19 +819,75 @@ final class WorkoutViewModel {
             on: capturedSession,
             liveElapsed: healthKitService.wallClockElapsed
         )
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
         // Always ask for effort. HealthKit UUID used to gate this, so a dead
         // HK session (phone lock) skipped intensity and left Duration as "—".
         sessionPendingEffortRating = capturedSession
 
-        Task { @MainActor in
-            let uuid = await healthKitService.endWorkout()
-            capturedSession.healthKitWorkoutUUID = uuid
-            try? modelContext.save()
-            if let uuid, let rating = capturedSession.effortRating {
-                await healthKitService.saveEffortRating(rating, workoutUUID: uuid)
+        let service = healthKitService
+        let vmID = ObjectIdentifier(self)
+        let saveID = UUID()
+        // Only `cancelPendingWork` cancels a finish save. A second finish must
+        // leave the first save running so its HealthKit UUID still lands.
+        let task = Task { @MainActor [weak self] in
+            defer { self?.finishSaveTasks[saveID] = nil }
+            let uuid = await service.endWorkout()
+            let cancelled = Task.isCancelled
+            guard Self.deferredSaveProceeds(
+                cancelled: cancelled,
+                alive: self != nil,
+                event: "finishSave",
+                vm: vmID
+            ), let self else { return }
+            if let uuid {
+                capturedSession.healthKitWorkoutUUID = uuid
+            }
+            ModelSave.logged(self.modelContext, action: "WorkoutViewModel")
+            if let uuid = capturedSession.healthKitWorkoutUUID, let rating = capturedSession.effortRating {
+                await service.saveEffortRating(rating, workoutUUID: uuid)
             }
         }
+        finishSaveTasks[saveID] = task
+    }
+
+    /// Drops deferred saves so a freed store is not written after reset or restore.
+    func cancelPendingWork() {
+        #if DEBUG
+        let vmID = ObjectIdentifier(self)
+        #endif
+        guard Self.shouldCancelDeferredSaves else {
+            #if DEBUG
+            Self.rlDiag("cancelPendingWork skipped", vm: vmID)
+            #endif
+            return
+        }
+        #if DEBUG
+        Self.rlDiag("cancelPendingWork", vm: vmID)
+        #endif
+        finishSaveTasks.values.forEach { $0.cancel() }
+        restMonitorTask?.cancel()
+        restMonitorTask = nil
+        restDispatchTimer?.cancel()
+        restDispatchTimer = nil
+        endRestCompletely()
+        setUndoGeneration &+= 1
+        setUndoTask?.cancel()
+        setUndoTask = nil
+        deferredPlannedStartTask?.cancel()
+        deferredReplaceTask?.cancel()
+        healthKitFollowUpTask?.cancel()
+        finishSaveTasks.removeAll()
+        deferredPlannedStartTask = nil
+        deferredReplaceTask = nil
+        healthKitFollowUpTask = nil
+    }
+
+    /// Every live view model. Restore runs without a reference to the one on screen.
+    static func cancelLivePendingWork() {
+        for entry in liveInstances {
+            entry.viewModel?.cancelPendingWork()
+        }
+        liveInstances.removeAll { $0.viewModel == nil }
     }
 
     /// Re-open a completed session for set edits / skipped lifts.
@@ -649,6 +897,12 @@ final class WorkoutViewModel {
     func reopenSessionForEditing(_ session: WorkoutSession) -> Bool {
         if activeSession?.id == session.id {
             wantsFocusOnWorkoutTab = true
+            // Finish leaves the completed session active under the effort sheet.
+            // Re-opening that same row is a history edit: the next finish must
+            // not ask for effort again. A still-live session stays unprotected.
+            if session.isCompleted {
+                revisitingSessionID = session.id
+            }
             return true
         }
 
@@ -660,7 +914,7 @@ final class WorkoutViewModel {
         activeSession = session
         revisitingSessionID = session.id
         celebratedExerciseIDsThisSession = []
-        restEndDate = nil
+        endRestCompletely()
         wantsFocusOnWorkoutTab = true
         return true
     }
@@ -699,13 +953,13 @@ final class WorkoutViewModel {
             }
             activeSession = nil
         }
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
     }
 
     func saveEffortRating(_ rating: Int) {
         guard let session = sessionPendingEffortRating else { return }
         session.effortRating = rating
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
         let uuid = session.healthKitWorkoutUUID
         pendingSummaryAfterRating = session
         sessionPendingEffortRating = nil
@@ -769,15 +1023,17 @@ final class WorkoutViewModel {
     /// appears in the exercise list before any set is logged (used by the
     /// add-exercise picker for cross-day-type additions).
     func addExerciseToSession(_ exercise: Exercise) {
+        guard activeSession != nil else { return }
         activeSession?.unsuppressExercise(id: exercise.id)
         _ = findOrCreateRecord(for: exercise)
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
     }
 
     /// Remove from this workout only (does not delete the library exercise).
     /// Hides auto-listed day exercises and deletes this session's sets/record.
     func removeExerciseFromSession(_ exercise: Exercise) {
         guard let session = activeSession else { return }
+        detachFromCircuits(exercise)
         let records = session.exerciseRecordsArray.filter { $0.exercise?.id == exercise.id }
         for record in records {
             for set in record.setsArray {
@@ -786,7 +1042,7 @@ final class WorkoutViewModel {
             modelContext.delete(record)
         }
         session.suppressExercise(id: exercise.id)
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
     }
 
     /// Unassign from the day plan and hide it in this session.
@@ -835,14 +1091,15 @@ final class WorkoutViewModel {
 
     /// Called after a set is persisted; fires the celebration when it's a PR.
     private func checkForPR(exercise: Exercise, weight: Double, reps: Int) {
+        // Once per lift per session, so skip the history walk after the first PR.
+        guard !celebratedExerciseIDsThisSession.contains(exercise.id) else { return }
+        let priorBest = priorBestE1RMSet(for: exercise)
         guard let outcome = PRDetection.celebration(
             newWeight: weight,
             newReps: reps,
-            priorBest: priorBestE1RMSet(for: exercise),
-            alreadyCelebrated: celebratedExerciseIDsThisSession.contains(exercise.id)
-        ) else { return }
-        // priorBest is non-nil whenever an outcome exists
-        let prior = priorBestE1RMSet(for: exercise)!
+            priorBest: priorBest,
+            alreadyCelebrated: false
+        ), let prior = priorBest else { return }
         celebratedExerciseIDsThisSession.insert(exercise.id)
         pendingCelebration = PRCelebrationContext(
             exerciseName: exercise.name,
@@ -867,19 +1124,12 @@ final class WorkoutViewModel {
     }
 
     func suggestion(for exercise: Exercise, mode: TrainingMode) -> ProgressionSuggestion? {
-        let raw = UserDefaults.standard.string(forKey: "progressionAggressiveness") ?? ""
-        let aggressiveness = ProgressionAggressiveness(rawValue: raw) ?? .moderate
-        return ProgressionService.suggestion(
+        ProgressionService.suggestion(
             for: exercise,
             mode: mode,
-            aggressiveness: aggressiveness,
+            aggressiveness: FixedSettings.progressionAggressiveness,
             excludingSessionID: activeSession?.id
         )
-    }
-
-    /// True when this exercise already has at least one set in the active session.
-    func hasLoggedSets(for exercise: Exercise) -> Bool {
-        currentRecord(for: exercise)?.loggedSetsArray.isEmpty == false
     }
 
     /// Explicit “done with this lift” for the active mode — not inferred from set count.
@@ -889,24 +1139,16 @@ final class WorkoutViewModel {
 
     /// Mark the lift finished (any set count, including zero to skip). Next skips done lifts.
     func markExerciseDone(_ exercise: Exercise) {
-        let record = findOrCreateRecord(for: exercise)
+        guard let record = findOrCreateRecord(for: exercise) else { return }
         record.isCompleted = true
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
     }
 
     /// Resume a lift after marking done (e.g. add more sets).
     func markExerciseNotDone(_ exercise: Exercise) {
         guard let record = currentRecord(for: exercise) else { return }
         record.isCompleted = false
-        try? modelContext.save()
-    }
-
-    func toggleExerciseDone(_ exercise: Exercise) {
-        if isExerciseDone(for: exercise) {
-            markExerciseNotDone(exercise)
-        } else {
-            markExerciseDone(exercise)
-        }
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
     }
 
     /// Get the current session's record for an exercise in the active mode.
@@ -918,6 +1160,32 @@ final class WorkoutViewModel {
             return record.exercise?.id == exercise.id &&
                 record.trainingMode.rawValue == modeRaw
         }
+    }
+
+    /// The imported plan targets for this lift in the live session, in any mode.
+    ///
+    /// `selectedMode` (Strength / Endurance) is one app-wide switch that is not
+    /// reset between workouts. Looking the plan up only in that mode hid the PLAN
+    /// column whenever the switch was on the other mode: Focus showed only "last"
+    /// (1.2 bug, Lee Nov 9 2026). The plan is what the file says, so show it.
+    func plannedRecord(for exercise: Exercise) -> ExerciseRecord? {
+        if let record = currentRecord(for: exercise), !record.plannedSetsArray.isEmpty {
+            return record
+        }
+        guard let session = activeSession, !session.isDeleted else { return nil }
+        return session.exerciseRecordsArray
+            .sorted { $0.sortOrder < $1.sortOrder }
+            .first { record in
+                !record.isDeleted && record.exercise?.id == exercise.id && !record.plannedSetsArray.isEmpty
+            }
+    }
+
+    /// Mode of the first planned lift in a session. Nil when nothing is planned.
+    static func plannedMode(of session: WorkoutSession) -> TrainingMode? {
+        session.exerciseRecordsArray
+            .sorted { $0.sortOrder < $1.sortOrder }
+            .first { !$0.plannedSetsArray.isEmpty }?
+            .trainingMode
     }
 
     /// Restore deletes every SwiftData row. Drop in-memory session refs so
@@ -933,7 +1201,8 @@ final class WorkoutViewModel {
         celebratedExerciseIDsThisSession = []
         offerFinishWorkout = false
         revisitingSessionID = nil
-        restEndDate = nil
+        endRestCompletely()
+        expirePendingSetUndo()
         setMutationEpoch &+= 1
     }
 
@@ -945,9 +1214,13 @@ final class WorkoutViewModel {
         reps: Int,
         isWarmup: Bool = false,
         isEachSide: Bool = false,
-        isAssisted: Bool = false
+        isAssisted: Bool = false,
+        offeredWeight: Double? = nil,
+        loadMode: LoadMode? = nil,
+        enteredValue: Double? = nil,
+        enteredUnit: MassUnit? = nil
     ) {
-        let record = findOrCreateRecord(for: exercise)
+        guard let record = findOrCreateRecord(for: exercise) else { return }
         // Logging again means the lift is no longer marked done.
         record.isCompleted = false
         let setNumber = record.loggedSetsArray.count + 1
@@ -960,12 +1233,26 @@ final class WorkoutViewModel {
             isAssisted: isAssisted
         )
         set.exerciseRecord = record
+        let mode = loadMode ?? exercise.loadMode
+        if mode != .bar || isAssisted {
+            set.loadModeRaw = (isAssisted && mode == .bar) ? LoadMode.assist.rawValue : mode.rawValue
+        }
+        if isAssisted { set.isAssisted = true }
+        if let enteredValue, let enteredUnit {
+            set.stampEntered(enteredValue, unit: enteredUnit)
+        }
+        if !isWarmup, let offeredWeight, !MassMath.sameStoredPounds(offeredWeight, weight) {
+            set.offeredWeightLbs = offeredWeight
+        }
+        let body = bodyWeightForLogging(exercise: exercise)
+        if body > 0 { set.bodyWeightUsedLbs = body }
         if record.sets == nil { record.sets = [] }
         record.sets?.append(set)
         modelContext.insert(set)
-        setMutationEpoch &+= 1
-        try? modelContext.save()
+        // Haptic first so the tap feels instant; the save follows on the same turn.
         HapticService.setLogged()
+        setMutationEpoch &+= 1
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
         // Don't re-fire PR celebrations while fixing up an old session.
         if !isWarmup && !isRevisitingSavedSession {
             let load = set.effectiveLoadLbs()
@@ -982,9 +1269,15 @@ final class WorkoutViewModel {
         reps: Int,
         isWarmup: Bool = false,
         isEachSide: Bool = false,
-        isAssisted: Bool = false
+        isAssisted: Bool = false,
+        enteredValue: Double? = nil,
+        enteredUnit: MassUnit? = nil
     ) {
-        set.weightLbs = weight
+        if let enteredValue, let enteredUnit {
+            set.stampEntered(enteredValue, unit: enteredUnit)
+        } else {
+            set.weightLbs = weight
+        }
         set.reps = max(1, reps)
         set.isWarmup = isWarmup
         set.isEachSide = isEachSide
@@ -994,15 +1287,90 @@ final class WorkoutViewModel {
         // Editing while marked done keeps the lift open again.
         set.exerciseRecord?.isCompleted = false
         setMutationEpoch &+= 1
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
         HapticService.setLogged()
     }
 
     func deleteSet(_ set: SetRecord, from exercise: Exercise) {
+        let modeRaw = set.exerciseRecord?.trainingMode.rawValue ?? selectedMode.rawValue
+        let snapshot = DeletedSetUndo(set: set, exerciseID: exercise.id, modeRaw: modeRaw)
         HapticService.swipeToDelete()
         SetMutation.delete(set, from: currentRecord(for: exercise), in: modelContext)
         setMutationEpoch &+= 1
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
+        pendingSetUndo = snapshot
+        armSetUndoExpiry()
+    }
+
+    /// Put the set from the Undo toast back on its lift.
+    func undoDeletedSet() {
+        guard let snapshot = pendingSetUndo else { return }
+        setUndoGeneration &+= 1
+        setUndoTask?.cancel()
+        setUndoTask = nil
+        pendingSetUndo = nil
+        restoreDeletedSet(snapshot)
+    }
+
+    /// Drop the Undo offer without restoring. The set stays deleted.
+    func expirePendingSetUndo() {
+        setUndoGeneration &+= 1
+        setUndoTask?.cancel()
+        setUndoTask = nil
+        pendingSetUndo = nil
+    }
+
+    private func armSetUndoExpiry() {
+        setUndoGeneration &+= 1
+        let generation = setUndoGeneration
+        let seconds = setUndoSeconds
+        setUndoTask?.cancel()
+        setUndoTask = Task { @MainActor [weak self] in
+            let delay = max(0, seconds)
+            try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+            guard !Task.isCancelled, let self, self.setUndoGeneration == generation else { return }
+            self.pendingSetUndo = nil
+            self.setUndoTask = nil
+        }
+    }
+
+    private func restoreDeletedSet(_ snapshot: DeletedSetUndo) {
+        let session = activeSession ?? suspendedSession
+        guard let record = session?.exerciseRecordsArray.first(where: {
+            $0.exercise?.id == snapshot.exerciseID && $0.trainingMode.rawValue == snapshot.modeRaw
+        }) else { return }
+        let set = SetRecord(
+            setNumber: snapshot.setNumber,
+            weightLbs: snapshot.weightLbs,
+            reps: snapshot.reps,
+            isWarmup: snapshot.isWarmup,
+            isEachSide: snapshot.isEachSide,
+            isAssisted: snapshot.isAssisted,
+            isTarget: snapshot.isTarget
+        )
+        set.completedAt = snapshot.completedAt
+        set.loadModeRaw = snapshot.loadModeRaw
+        set.offeredWeightLbs = snapshot.offeredWeightLbs
+        set.bodyWeightUsedLbs = snapshot.bodyWeightUsedLbs
+        set.plannedRestSeconds = snapshot.plannedRestSeconds
+        set.actualRestSeconds = snapshot.actualRestSeconds
+        set.enteredUnitRaw = snapshot.enteredUnitRaw
+        set.enteredValue = snapshot.enteredValue
+        set.exerciseRecord = record
+        set.setNumber = Int.max
+        if record.sets == nil { record.sets = [] }
+        record.sets?.append(set)
+        modelContext.insert(set)
+        var logged = record.loggedSetsArray.filter { $0.id != set.id }
+            .sorted { $0.setNumber < $1.setNumber }
+        let index = min(max(snapshot.setNumber - 1, 0), logged.count)
+        logged.insert(set, at: index)
+        for (offset, item) in logged.enumerated() {
+            item.setNumber = offset + 1
+        }
+        record.isCompleted = false
+        setMutationEpoch &+= 1
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
     }
 
     /// Persist a cue on the exercise (and this session's record when one exists).
@@ -1012,7 +1380,7 @@ final class WorkoutViewModel {
         if let record = currentRecord(for: exercise) {
             record.notes = trimmed
         }
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
     }
 
     /// After marking a lift done, offer finish when every visible lift is done.
@@ -1038,28 +1406,40 @@ final class WorkoutViewModel {
         now: Date = .now
     ) {
         if let planned = earliestUnusedPlannedSession(dayType: dayType) {
-            activatePlannedSession(planned, rotationTrack: rotationTrack, now: now)
+            // The picker track applies only when this creates an ad-hoc session.
+            activatePlannedSession(planned, now: now)
             return
         }
         let session = WorkoutSession(dayType: dayType, date: now, rotationTrack: rotationTrack)
         modelContext.insert(session)
-        try? modelContext.save()
+        assignCurrentGym(to: session)
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
         activeSession = session
         celebratedExerciseIDsThisSession = []
         startHealthKitWorkout()
     }
 
+    /// Imported planned rows, and a started session that still belongs to that block,
+    /// keep the A/B label from the file. The Today picker is for ad-hoc days.
+    private static func keepsImportedRotationTrack(_ session: WorkoutSession) -> Bool {
+        session.trainingBlock != nil || session.isPlanned || session.isSkippedPlan
+    }
+
     private func activatePlannedSession(
         _ session: WorkoutSession,
-        rotationTrack: RotationTrack,
         now: Date
     ) {
         session.planStatus = .none
-        session.track = rotationTrack
         session.isCompleted = false
         session.date = now
+        assignCurrentGym(to: session)
         suppressUnplannedDayLifts(on: session)
-        try? modelContext.save()
+        // A planned workout opens in the mode its file asked for, not whatever
+        // the app-wide switch was left on from an earlier workout.
+        if let planMode = Self.plannedMode(of: session) {
+            selectedMode = planMode
+        }
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
         activeSession = session
         celebratedExerciseIDsThisSession = []
         startHealthKitWorkout()
@@ -1094,13 +1474,15 @@ final class WorkoutViewModel {
         }
     }
 
-    private func findOrCreateRecord(for exercise: Exercise) -> ExerciseRecord {
+    /// Nil when the live session is gone (restore, cancel, or a deleted row).
+    /// Logging must not crash in that state.
+    private func findOrCreateRecord(for exercise: Exercise) -> ExerciseRecord? {
         if let existing = currentRecord(for: exercise) {
             return existing
         }
 
-        guard let session = activeSession else {
-            fatalError("No active session when trying to create ExerciseRecord")
+        guard let session = activeSession, !session.isDeleted else {
+            return nil
         }
 
         let record = ExerciseRecord(
@@ -1112,7 +1494,15 @@ final class WorkoutViewModel {
         if session.exerciseRecords == nil { session.exerciseRecords = [] }
         session.exerciseRecords?.append(record)
         modelContext.insert(record)
-        try? modelContext.save()
+        ModelSave.logged(modelContext, action: "WorkoutViewModel")
         return record
+    }
+
+    private func bodyWeightForLogging(exercise: Exercise) -> Double {
+        let entries = (try? modelContext.fetch(FetchDescriptor<BodyMetricEntry>())) ?? []
+        let weighIns = entries.filter { $0.kind == .weight }.map {
+            LoadMath.WeighIn(date: $0.date, pounds: $0.value)
+        }
+        return LoadMath.bodyWeight(asOf: .now, weighIns: weighIns, settingsPounds: BodyWeightPreferences.pounds)
     }
 }

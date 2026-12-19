@@ -1,7 +1,4 @@
-//
-//  CoachProgression.swift
 //  Shared by RockCoach (and tests). Compares raw working sets — no tonnage.
-//
 
 import Foundation
 
@@ -27,18 +24,19 @@ nonisolated enum CoachProgression {
         exercise.sets
             .filter { !$0.resolvedWarmup }
             .max { lhs, rhs in
-                if lhs.weightLbs != rhs.weightLbs {
-                    return lhs.weightLbs < rhs.weightLbs
+                if abs(lhs.effectiveLoadLbs - rhs.effectiveLoadLbs) > 0.01 {
+                    return lhs.effectiveLoadLbs < rhs.effectiveLoadLbs
                 }
-                return lhs.reps < rhs.reps
+                if lhs.reps != rhs.reps { return lhs.reps < rhs.reps }
+                return lhs.setNumber < rhs.setNumber
             }
     }
 
     nonisolated static func direction(from previous: CoachSetPayload?, to current: CoachSetPayload?) -> Direction {
         guard let current else { return previous == nil ? .new : .down }
         guard let previous else { return .new }
-        if current.weightLbs > previous.weightLbs { return .up }
-        if current.weightLbs < previous.weightLbs { return .down }
+        if current.effectiveLoadLbs > previous.effectiveLoadLbs { return .up }
+        if current.effectiveLoadLbs < previous.effectiveLoadLbs { return .down }
         if current.reps > previous.reps { return .up }
         if current.reps < previous.reps { return .down }
         return .same
@@ -144,12 +142,20 @@ nonisolated enum CoachProgression {
         return CompareGrid(columns: columns, rows: rows)
     }
 
-    nonisolated static func setLabel(_ set: CoachSetPayload) -> String {
+    nonisolated static func setLabel(_ set: CoachSetPayload, unitRaw: String? = nil) -> String {
+        let shown: Double
+        if let enteredUnit = set.enteredUnit, enteredUnit == unitRaw, let entered = set.enteredValue {
+            shown = entered
+        } else if unitRaw == "kg" {
+            shown = set.weightLbs / 2.2046226218
+        } else {
+            shown = set.weightLbs
+        }
         let weight: String
         if set.resolvedAssisted {
-            weight = "−\(trimmed(set.weightLbs))"
+            weight = "−\(trimmed(shown))"
         } else {
-            weight = trimmed(set.weightLbs)
+            weight = trimmed(shown)
         }
         var suffix = ""
         if set.resolvedEachSide { suffix += " ea" }

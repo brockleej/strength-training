@@ -1,10 +1,5 @@
-//
-//  CloudKitErrorFormatting.swift
-//  RockLog
-//
 //  CKError 2 is PartialFailure. Nested codes decide if Settings should
 //  scream (auth/quota) or stay green (export conflict, iCloud will retry).
-//
 
 import CloudKit
 import Foundation
@@ -39,10 +34,6 @@ enum CloudKitErrorFormatting {
             message = texts.joined(separator: " ")
         }
         return CloudKitErrorSummary(message: message, codes: codes, isRetryable: isRetryable)
-    }
-
-    static func message(for ns: NSError) -> String {
-        summarize(ns)?.message ?? ns.localizedDescription
     }
 
     // MARK: - Unwrap

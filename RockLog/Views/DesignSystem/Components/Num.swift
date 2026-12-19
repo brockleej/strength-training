@@ -1,11 +1,6 @@
-//
-//  Num.swift
-//  RockLog
-//
 //  Hero-numeral wrapper: SF Pro Display + tabular digits + tight tracking.
 //  Use for stat values, stepper values, score headlines, the PR number.
 //  Small inline data numerals should use Font.uplift.mono directly instead.
-//
 
 import SwiftUI
 
@@ -34,17 +29,4 @@ struct Num: View {
             .foregroundStyle(color)
             .lineLimit(1)
     }
-}
-
-#Preview("Num") {
-    VStack(spacing: 16) {
-        Num(235, size: 120)
-        Num("14,820", size: 42)
-        Num("47.5", size: 40, color: .uplift.accent)
-        Num(19, size: 22, weight: .semibold, color: .uplift.pr)
-    }
-    .padding(24)
-    .frame(maxWidth: .infinity)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
 }

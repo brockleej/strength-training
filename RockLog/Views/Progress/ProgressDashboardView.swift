@@ -1,8 +1,3 @@
-//
-//  ProgressDashboardView.swift
-//  RockLog
-//
-
 import SwiftUI
 import SwiftData
 import Charts

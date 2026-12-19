@@ -1,9 +1,4 @@
-//
-//  FirstRunView.swift
-//  RockLog
-//
 //  First-launch (and Settings replay) walkthrough.
-//
 
 import SwiftUI
 import SwiftData
@@ -101,7 +96,8 @@ struct FirstRunView: View {
                     setupChoice(
                         title: "Restore from backup",
                         detail: "Use a RockLog JSON export. Replaces this empty setup with that split and log.",
-                        selected: false
+                        selected: false,
+                        identifier: AccessibilityID.firstRunRestore
                     ) {
                         selectedPreset = nil
                         isImportingBackup = true
@@ -110,8 +106,10 @@ struct FirstRunView: View {
                     ForEach(SplitPreset.allCases) { preset in
                         setupChoice(
                             title: preset.rawValue,
-                            detail: preset.detail,
-                            selected: selectedPreset == preset
+                            detail: preset.bestFor,
+                            summary: preset.summary,
+                            selected: selectedPreset == preset,
+                            identifier: AccessibilityID.firstRunChoice(preset.rawValue)
                         ) {
                             selectedPreset = preset
                         }
@@ -121,7 +119,7 @@ struct FirstRunView: View {
                 .padding(.bottom, 16)
             }
             .scrollIndicators(.hidden)
-            setupContinue("Continue", enabled: selectedPreset != nil) {
+            setupContinue("Continue", enabled: selectedPreset != nil, identifier: AccessibilityID.firstRunContinue) {
                 withAnimation(.easeInOut(duration: 0.25)) { setupStep = .pickStarters }
             }
         }
@@ -159,21 +157,23 @@ struct FirstRunView: View {
                 setupChoice(
                     title: "Add starter exercises",
                     detail: "Pins 3–5 common lifts on each day. Swap or remove them anytime.",
-                    selected: includeStarters == true
+                    selected: includeStarters == true,
+                    identifier: AccessibilityID.firstRunStarters
                 ) {
                     includeStarters = true
                 }
                 setupChoice(
                     title: "Leave empty",
                     detail: "Days start blank. Add your own from Exercises or when you train.",
-                    selected: includeStarters == false
+                    selected: includeStarters == false,
+                    identifier: AccessibilityID.firstRunLeaveEmpty
                 ) {
                     includeStarters = false
                 }
             }
             .padding(.horizontal, 24)
             Spacer(minLength: 12)
-            setupContinue("Continue", enabled: includeStarters != nil) {
+            setupContinue("Continue", enabled: includeStarters != nil, identifier: AccessibilityID.firstRunContinue) {
                 applySetupAndShowWelcome()
             }
         }
@@ -212,9 +212,9 @@ struct FirstRunView: View {
                     restoreErrorMessage = "This file sets your training split. Finish setup first, then use Settings → Import training split."
                     showRestoreError = true
                 case .backup(let backupData):
-                    let backup = try BackupService.decode(backupData)
+                    let opened = try BackupService.open(backupData)
                     let current = BackupService.summarizeStore(context: modelContext)
-                    let incoming = BackupService.summarize(backup: backup)
+                    let incoming = BackupService.summarize(backup: opened.backup, inspection: opened.inspection)
                     pendingRestoreData = backupData
                     pendingRestorePrompt = BackupService.restorePrompt(current: current, incoming: incoming)
                     showRestoreConfirmation = true
@@ -259,6 +259,7 @@ struct FirstRunView: View {
                 Spacer()
                 if page < pages.count - 1 {
                     Button("Skip") { onFinished() }
+                        .accessibilityIdentifier(AccessibilityID.firstRunSkip)
                         .font(.uplift.text(15, weight: .semibold))
                         .foregroundStyle(Color.uplift.fgMuted)
                         .padding(.horizontal, 4)
@@ -335,7 +336,9 @@ struct FirstRunView: View {
     private func setupChoice(
         title: String,
         detail: String,
+        summary: String? = nil,
         selected: Bool,
+        identifier: String,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
@@ -349,6 +352,13 @@ struct FirstRunView: View {
                         .foregroundStyle(Color.uplift.fgMuted)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
+                    if let summary {
+                        Text(summary)
+                            .font(.uplift.text(13, weight: .medium))
+                            .foregroundStyle(Color.uplift.fgMuted)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 8)
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
@@ -367,9 +377,10 @@ struct FirstRunView: View {
             }
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
     }
 
-    private func setupContinue(_ title: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+    private func setupContinue(_ title: String, enabled: Bool, identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
                 .font(.uplift.text(16, weight: .semibold))
@@ -383,6 +394,7 @@ struct FirstRunView: View {
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+        .accessibilityIdentifier(identifier)
         .padding(.horizontal, 24)
         .padding(.bottom, 28)
     }
@@ -592,9 +604,4 @@ private struct FirstRunRow: Identifiable {
     let symbol: String
     let title: String
     let detail: String
-}
-
-#Preview {
-    FirstRunView(onFinished: {})
-        .preferredColorScheme(.dark)
 }

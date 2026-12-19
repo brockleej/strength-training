@@ -1,8 +1,3 @@
-//
-//  UpliftStepper.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// +/- stepper for weight and reps inputs.
@@ -34,6 +29,13 @@ struct UpliftStepper: View {
     var flagIsOn: Bool = false
     var onFlagTap: (() -> Void)? = nil
     var flagAccessibilityHint: String? = nil
+    var flagIdentifier: String? = nil
+    /// Optional menu behind the ± step hint (Focus: step size and machine steps).
+    var stepMenu: (() -> AnyView)? = nil
+    var stepMenuLabel: String? = nil
+    /// Spoken after the step label, e.g. the machine-steps setting.
+    var stepMenuAccessibilityValue: String? = nil
+    var stepMenuIdentifier: String? = nil
     var icon: String? = nil            // corner glyph, e.g. "scalemass.fill"
     var iconTint: Color = .uplift.fgMuted
 
@@ -109,6 +111,7 @@ struct UpliftStepper: View {
         .accessibilityLabel(isOn ? "\(title) on" : "\(title) off")
         .accessibilityHint(flagAccessibilityHint ?? "")
         .accessibilityAddTraits(isOn ? [.isSelected] : [])
+        .accessibilityIdentifier(flagIdentifier ?? "")
     }
 
     private var labelRow: some View {
@@ -134,9 +137,50 @@ struct UpliftStepper: View {
         return (isTarget ? "Target \(base)" : base).uppercased()
     }
 
+    /// Spoken unit for the step control. `unit` is the short code (`lb` / `kg`).
+    private var stepUnitWord: String {
+        switch unit {
+        case "kg": "kilograms"
+        case "lb": "pounds"
+        case let other?: other
+        default: "pounds"
+        }
+    }
+
     @ViewBuilder
     private var hintLine: some View {
-        if let targetDelta {
+        if let stepMenu {
+            // Target delta (if any) and the step menu share one line, so the
+            // menu is always reachable.
+            HStack(spacing: 6) {
+                if let targetDelta {
+                    Text(targetDelta)
+                        .font(.uplift.mono(11, weight: .semibold))
+                        .foregroundStyle(Color.uplift.up)
+                        .lineLimit(1)
+                }
+                Menu {
+                    stepMenu()
+                } label: {
+                    HStack(spacing: 2) {
+                        Text(stepMenuLabel ?? "± \(StepperLogic.format(step))")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8, weight: .bold))
+                    }
+                    .font(.uplift.text(10, weight: .semibold))
+                    .tracking(0.3)
+                    .foregroundStyle(Color.uplift.accent)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Weight step \(StepperLogic.format(step)) \(stepUnitWord), tap to change step")
+                .accessibilityValue(stepMenuAccessibilityValue ?? "")
+                .accessibilityIdentifier(stepMenuIdentifier ?? "")
+            }
+        } else if let targetDelta {
             Text(targetDelta)
                 .font(.uplift.mono(11, weight: .semibold))
                 .foregroundStyle(Color.uplift.up)
@@ -151,7 +195,7 @@ struct UpliftStepper: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Weight step \(StepperLogic.format(step)) pounds, tap to change step")
+            .accessibilityLabel("Weight step \(StepperLogic.format(step)) \(stepUnitWord), tap to change step")
         } else {
             Text("± \(StepperLogic.format(step))")
                 .font(.uplift.text(10, weight: .medium))
@@ -169,6 +213,11 @@ struct UpliftStepper: View {
             .frame(width: 44, height: 44)
             .background { Circle().fill(isTarget ? Color.uplift.accentSoft : Color.uplift.surface2) }
             .contentShape(Circle())
+            .accessibilityIdentifier(
+                symbol == "plus"
+                    ? AccessibilityID.stepperIncrease(label)
+                    : AccessibilityID.stepperDecrease(label)
+            )
             .accessibilityLabel(symbol == "plus" ? "Increase \(label)" : "Decrease \(label)")
             .accessibilityValue(StepperLogic.format(value))
             .accessibilityAddTraits(.isButton)
@@ -207,38 +256,4 @@ struct UpliftStepper: View {
         holdTask?.cancel()
         holdTask = nil
     }
-}
-
-#Preview("UpliftStepper") {
-    @Previewable @State var weight: Double = 235
-    @Previewable @State var reps: Double = 5
-
-    VStack(spacing: 20) {
-        // Neutral pair (interactive), with corner icons
-        HStack(spacing: 10) {
-            UpliftStepper(label: "Weight", unit: "lb", value: $weight, step: 5, range: 0...1000,
-                          icon: "scalemass.fill", iconTint: .uplift.weightTint)
-            UpliftStepper(label: "Reps", value: $reps, step: 1, range: 1...100,
-                          icon: "repeat", iconTint: .uplift.fgMuted)
-        }
-        // Weight-bump target dress (icons on, like FocusView)
-        HStack(spacing: 10) {
-            UpliftStepper(label: "Weight", unit: "lb", value: .constant(230), step: 5,
-                          range: 0...1000, targetDelta: "+5 lb",
-                          icon: "scalemass.fill", iconTint: .uplift.weightTint)
-            UpliftStepper(label: "Reps", value: .constant(5), step: 1, range: 1...100,
-                          icon: "repeat", iconTint: .uplift.fgMuted)
-        }
-        // Rep-bump target dress + a 3-digit value (scale-to-fit)
-        HStack(spacing: 10) {
-            UpliftStepper(label: "Weight", unit: "lb", value: .constant(142.5), step: 2.5, range: 0...1000,
-                          icon: "scalemass.fill", iconTint: .uplift.weightTint)
-            UpliftStepper(label: "Reps", value: .constant(11), step: 1, range: 1...100,
-                          targetDelta: "+1",
-                          icon: "repeat", iconTint: .uplift.fgMuted)
-        }
-    }
-    .padding(20)
-    .background(Color.uplift.bgElev)
-    .preferredColorScheme(.dark)
 }

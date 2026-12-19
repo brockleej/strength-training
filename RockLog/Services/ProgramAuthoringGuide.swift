@@ -1,10 +1,5 @@
-//
-//  ProgramAuthoringGuide.swift
-//  RockLog
-//
 //  Plain instructions an AI (or a person) can follow to write a
 //  rocklog.program or rocklog.split file. Same JSON; format is the switch.
-//
 
 import Foundation
 
@@ -25,7 +20,7 @@ enum ProgramAuthoringGuide {
 
     - JSON object.
     - `"format"` is `rocklog.program` (planned workouts) or `rocklog.split` (days and lifts).
-    - `"schemaVersion"` must be `1`.
+    - `"schemaVersion"` must be from \(ProgramFormat.minimumSchemaVersion) through \(ProgramFormat.schemaVersion). Older files in that range still import. A newer or unknown version is rejected and the message includes the number.
     - For `rocklog.program`, `block.sessions` is an **ordered queue**. First session is next up. Missed calendar days are not skipped.
     - Same `dayType` may appear more than once (e.g. two Lowers in one week with different lifts).
     - Each `id` must be a unique UUID string.
@@ -76,6 +71,7 @@ enum ProgramAuthoringGuide {
     | `trainingMode` | Optional. `"Strength"` or `"Endurance"` |
     | `notes` | Optional |
     | `sets` | Warmups and work sets, in order |
+    | `weightIncrementLbs` | Optional number, pounds. The machine's jump (e.g. `10` for a kneeling hamstring curl, `15` for a leg extension). Targets round to it. Omit for barbells and dumbbells |
 
     ## Set
 

@@ -1,11 +1,6 @@
-//
-//  RotationTrack.swift
-//  RockLog
-//
 //  A/B week labels on exercises and sessions. One calendar day type (e.g. Push)
 //  can carry both A-week and B-week movements; the session filter shows Every + A
 //  or Every + B so you don't need separate "Push A" / "Push B" day types.
-//
 
 import Foundation
 
@@ -32,14 +27,6 @@ enum RotationTrack: String, CaseIterable, Identifiable, Codable, Sendable {
         case .every: nil
         case .a: "A"
         case .b: "B"
-        }
-    }
-
-    var pickerLabel: String {
-        switch self {
-        case .every: "Every week"
-        case .a: "A weeks"
-        case .b: "B weeks"
         }
     }
 

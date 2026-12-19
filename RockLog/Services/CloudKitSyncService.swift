@@ -1,13 +1,17 @@
-//
-//  CloudKitSyncService.swift
-//  RockLog
-//
-
 import CloudKit
 import CoreData
 import Foundation
 import os
 import SwiftData
+
+/// Build-wide switches.
+nonisolated enum AppConfig {
+    /// iCloud (CloudKit) sync for the SwiftData store. OFF for the first TestFlight
+    /// build (Lee, Oct 30, 2026): no CloudKit schema is deployed, the store runs
+    /// on-device only, and Backup is how data is kept safe. When false, every
+    /// ModelConfiguration uses `cloudKitDatabase: .none` and no CKContainer is made.
+    static let cloudKitSyncEnabled = false
+}
 
 @Observable
 final class CloudKitSyncService {
@@ -18,7 +22,7 @@ final class CloudKitSyncService {
     /// When false, never call CloudKit APIs — `accountStatus()` can hang forever
     /// without a configured iCloud container. Keep in sync with
     /// `ModelConfiguration(cloudKitDatabase:)` in `RockLogApp`.
-    static var isEnabled: Bool { true }
+    static var isEnabled: Bool { AppConfig.cloudKitSyncEnabled }
 
     private(set) var accountStatus: CKAccountStatus = .couldNotDetermine
     private(set) var isSyncing = false
@@ -31,11 +35,12 @@ final class CloudKitSyncService {
     private(set) var hasCheckedAccount = false
 
     private var observers: [Any] = []
-    private let container = CKContainer(identifier: CloudKitSyncService.containerIdentifier)
+    /// Created on first use only, which never happens while sync is off.
+    @ObservationIgnored private lazy var container = CKContainer(identifier: CloudKitSyncService.containerIdentifier)
     private let log = Logger(subsystem: "com.lee.lift2026", category: "CloudKit")
 
     init() {
-        lastSyncDate = UserDefaults.standard.object(forKey: "lastCloudKitSyncDate") as? Date
+        lastSyncDate = AppDefaults.local.object(forKey: "lastCloudKitSyncDate") as? Date
         guard Self.isEnabled else {
             accountStatus = .couldNotDetermine
             hasCheckedAccount = true
@@ -90,7 +95,9 @@ final class CloudKitSyncService {
             isSyncing = false
             return
         }
-        try? modelContext?.save()
+        if let modelContext {
+            ModelSave.logged(modelContext, action: "CloudKitSyncService")
+        }
         // Give NSPersistentCloudKitContainer a moment to emit import/export events.
         try? await Task.sleep(for: .seconds(2))
         if isSyncing { isSyncing = false }
@@ -164,7 +171,7 @@ final class CloudKitSyncService {
             syncError = nil
             lastExportWarning = nil
             lastSyncDate = event.endDate
-            UserDefaults.standard.set(event.endDate, forKey: "lastCloudKitSyncDate")
+            AppDefaults.local.set(event.endDate, forKey: "lastCloudKitSyncDate")
             return
         }
 

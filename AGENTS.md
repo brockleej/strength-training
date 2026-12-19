@@ -42,7 +42,7 @@ No lint commands are configured.
 
 ### ProgressionLab (macOS dev tool)
 
-Local-only macOS app for visualizing and tuning the progression algorithm. Never ships to TestFlight (separate scheme, not part of the Xcode Cloud workflow). See [docs/superpowers/specs/2026-05-03-progression-lab-design.md](docs/superpowers/specs/2026-05-03-progression-lab-design.md).
+Local-only macOS app for visualizing and tuning the progression algorithm. Never ships to TestFlight (separate scheme, not part of the Xcode Cloud workflow). This repo has no ProgressionLab design doc (an older note pointed at `docs/superpowers/specs/2026-05-03-progression-lab-design.md`, which is not here).
 
 ```bash
 # Build the macOS dev tool
@@ -84,7 +84,9 @@ Utilities/     -> PreviewSampleData (preview helpers only)
 - **SwiftData relationships:** Always define cascade delete rules on parent-side relationships.
 - **CloudKit sync:** SwiftData uses `cloudKitDatabase: .automatic` with the `iCloud.com.lee.lift2026` container. `CloudKitSyncService` monitors account status and sync events in Settings.
 - **HealthKit:** `HealthKitWorkoutService` handles authorization, starting/stopping Apple Fitness workouts, and saving workout metadata. Always check authorization status before performing HealthKit operations.
-- **Adding a new SwiftData `@Model`:** the model must be registered in the `Schema([...])` array in `RockLogApp.swift` and also added to `PreviewSampleData`. Forgetting either causes runtime crashes — the schema in the app entry point is the source of truth for what CloudKit syncs.
+- **SwiftData schema:** `RockLogApp` opens `Schema(versionedSchema: RockLogSchemaV1.self)` with `RockLogMigrationPlan` (no stages yet). V1 is the current model list and is frozen. This landed on `main` in `eb497bd` and is **not on TestFlight yet**. The next model or stored field is `RockLogSchemaV2` plus one lightweight stage. CloudKit will not run a heavy stage. Also add new models to `PreviewSampleData`. Weights are stored as pounds. There is no kilogram setting yet — see [docs/specs/units-bodyweight-machine-stacks.md](docs/specs/units-bodyweight-machine-stacks.md).
+- **Backup:** export on `main` includes `trainingBlocks` and `bodyMetrics`. A missing key keeps rows already on the phone. An empty array clears them. Invalid files are rejected before restore. Unknown `trainingMode` values are skipped and counted. Same commit as the schema, **not on TestFlight yet**.
+- **Monthly overload:** `Shared/CoachFormat/MonthlyOverload.swift` feeds the Progress card and RockCoach. On `main` as of `a877aad` (pull request #10, **not on TestFlight yet**) a month is half-open: `start <= date < end`. Midnight on the 1st belongs to the month that is starting. `DateInterval.contains` is not the membership test. The TestFlight binary can still count that instant in both months.
 
 ## SwiftUI Conventions
 
@@ -94,7 +96,7 @@ All screens compose the shared design system in `Views/DesignSystem/` — do not
 
 - **Colors:** `Color.uplift.*` tokens only (surfaces, foregrounds, ice accent, day-type inks/washes, semantic up/down/pr, Apple-Health greens). Never hardcode hex values outside `Tokens.swift`.
 - **Typography:** `Font.uplift.display/text/mono`. Hero/stat numerals use the `Num` component (SF Pro Display + tabular digits); small data numerals and live-ticking values use `Font.uplift.mono`.
-- **Components:** `DayChip`, `UpliftStepper`, `UpliftSegmentedControl`, `GlassHeader`, `PillBottomBar`, `SectionHeader`, `HealthKitCard`, `Stat`/`SummaryStat`/`BigStat`, `FilterChip`, `SearchField`, `CircleButton`, `AddItemRow`, `EmptyListState`, `swipeToDelete`, reorder helpers in `ListMutationPatterns.swift`.
+- **Components:** `DayChip`, `UpliftStepper`, `UpliftSegmentedControl`, `GlassHeader`, `PillBottomBar`, `SectionHeader`, `HealthKitCard`, `Stat`/`SummaryStat`/`BigStat`, `FilterChip`, `SearchField`, `CircleButton`, `AddItemRow`, `EmptyListState`, reorder helpers in `ListMutationPatterns.swift`.
 - **Appearance:** the app is locked to dark (`.preferredColorScheme(.dark)` + ice `.tint` in `ContentView`). Cards use continuous-corner rounded rectangles (14–20pt).
 - **Shared math:** the Epley estimate lives in `E1RM.estimate` and per-session aggregates in `SessionMath` — never re-inline the formula.
 
@@ -104,8 +106,8 @@ Keep remove / reorder / add **identical** across ordered lists (day plan, traini
 
 | Action | Pattern |
 |--------|---------|
-| **Remove (soft)** | Verb **Remove** (from day / workout). Swipe reveals trash, then tap — `swipeToDelete(fullSwipeDeletes: false)` or List `allowsFullSwipe: false`. No confirm for soft unassign/session hide. |
-| **Delete (hard)** | Verb **Delete** (library exercise, workout history, day type). Always **confirmation dialog** with a one-line consequence. Never full-swipe-commit hard deletes. |
+| **Remove (soft)** | Verb **Remove** (from day / workout). Long-press the row, then tap Remove. Library rows use List `.swipeActions` with `allowsFullSwipe: false`. |
+| **Delete (hard)** | Verb **Delete**. A logged set uses List `.swipeActions(allowsFullSwipe: true)` plus the same **Delete** in `.contextMenu`, then an Undo toast for about 5 seconds. A split day uses the same swipe, and the action still opens the **Delete day** confirm. |
 | **Reorder** | Long-press the number + drag (no Edit/Done, no system move handles). Shared `UUIDListDropDelegate` / `reorderDragSource` / `reorderDropTarget`. Hint: `ListMutationCopy.reorderAndRemove`. |
 | **Add to context** | Dashed `AddItemRow` (“Add exercise” / “Add day”). Exercise-in-context uses `AddExerciseSheet` (Library \| New). Library toolbar `+` is create-only. |
 | **Empty lists** | `EmptyListState` with optional primary `AddItemRow`. |
@@ -125,7 +127,7 @@ Use `PreviewSampleData` (in `Utilities/`) for all SwiftUI previews that require 
 
 ## App Icon
 
-The icon source is `RockLog/RockLog.icon/` (Apple Icon Composer bundle). Xcode compiles `.icon` bundles directly. To edit the icon, open the `.icon` bundle in Icon Composer and save; the next build picks it up automatically.
+The build setting `ASSETCATALOG_COMPILER_APPICON_NAME` is `AppIcon`. That asset catalog image is the primary Home Screen icon (orange on slate). Denim, pale blue-grey, green, and reddish are alternate icons in the same catalog (`AppIconDenim`, `AppIconPale`, `AppIconGreen`, `AppIconReddish`). `RockLog.icon` is kept in the repo as Icon Composer source for the orange artwork and is excluded from the RockLog target so it does not replace those catalog icons.
 
 ## Git Conventions
 

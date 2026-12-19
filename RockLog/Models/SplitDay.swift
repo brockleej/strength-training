@@ -1,11 +1,6 @@
-//
-//  SplitDay.swift
-//  RockLog
-//
 //  User-configured training-day definition. The active set of SplitDay rows
 //  is the user's split (bro, PPL, custom, …). Exercise / session rows store
 //  the day *name* as a string; presentation metadata is looked up here.
-//
 
 import Foundation
 import SwiftData

@@ -1,28 +1,36 @@
-//
-//  TodayView.swift
-//  RockLog
-//
 //  Workout-tab root when no session is active. Day picker + start/resume,
 //  suspended-session UX, Yesterday row, This Week card.
-//
 
 import SwiftUI
 import SwiftData
+import UIKit
+
+/// Pushes from Today. One destination handler lives on the NavigationStack.
+private enum TodayRoute: Hashable {
+    case programs
+    case editSplit
+    case dayPlan(String)
+}
 
 struct TodayView: View {
     @Bindable var workoutVM: WorkoutViewModel
+    /// Defaults to the phone's store. A preview or test can pass another one.
+    @Bindable var gymAccess: GymAccessStore = .shared
 
     @State private var todayVM = TodayViewModel()
     /// Observe split edits so the day picker refreshes after Settings changes.
     @State private var dayCatalog = DayTypeRegistry.shared
     /// Day type pending the "Replace Current Workout?" confirmation.
     @State private var confirmingDayType: DayType?
-    @State private var showGymPass = false
+    @State private var passEntry: GymAccessEntry?
     @State private var showDayPlanEditor = false
     @State private var yesterdayPRCount = 0
     @State private var previewPlannedID: UUID?
     @State private var confirmingPlannedID: UUID?
     @State private var pendingDeletePlannedID: UUID?
+    @State private var todayPath: [TodayRoute] = []
+    /// Captured once. Body does not read `Date.now`, which would keep this screen dirty.
+    @State private var anchoredNow = Date()
 
     @Query(
         filter: #Predicate<WorkoutSession> { $0.isCompleted == true },
@@ -52,19 +60,38 @@ struct TodayView: View {
     private var weekSessions: [WorkoutSession] {
         var cal = Calendar.current
         cal.firstWeekday = 2
-        guard let week = cal.dateInterval(of: .weekOfYear, for: .now) else { return [] }
+        guard let week = cal.dateInterval(of: .weekOfYear, for: anchoredNow) else { return [] }
         return completedSessions.filter { week.contains($0.date) }
     }
 
     var body: some View {
+        let _ = noteBodyChanges()
         replaceConfirmations(on: sessionLifecycle(on: todayNavigation))
+            .diagBody("TodayView")
+    }
+
+    private func noteBodyChanges() {
+        if UITestLaunch.diagControlEnabled {
+            Self._printChanges()
+        }
     }
 
     private var todayNavigation: some View {
-        NavigationStack {
+        NavigationStack(path: $todayPath) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     header
+                    Button {
+                        todayPath.append(.programs)
+                    } label: {
+                        Label("Programs", systemImage: "list.bullet.rectangle")
+                            .font(.uplift.text(15, weight: .semibold))
+                            .foregroundStyle(Color.uplift.accent)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(AccessibilityID.workoutPrograms)
+                    .padding(.top, 8)
                     if usesPlannedQueue {
                         plannedQueueBlock
                     } else {
@@ -79,6 +106,19 @@ struct TodayView: View {
             .background(Color.uplift.bgElev)
             .scrollIndicators(.hidden)
             .navigationBarHidden(true)
+            .navigationDestination(for: TodayRoute.self) { route in
+                switch route {
+                case .programs:
+                    ProgramsHubView(
+                        onEditSplit: { todayPath.append(.editSplit) },
+                        onEditDay: { todayPath.append(.dayPlan($0)) }
+                    )
+                case .editSplit:
+                    TrainingSplitSettingsView()
+                case .dayPlan(let name):
+                    DayPlanEditorView(dayType: DayType(rawValue: name))
+                }
+            }
             .navigationDestination(item: $workoutVM.summaryDetailSession) { session in
                 SessionDetailView(session: session, workoutVM: workoutVM)
             }
@@ -102,6 +142,8 @@ struct TodayView: View {
         .onAppear { resyncDaySelection() }
         .onChange(of: completedSessions.count) { _, _ in resyncDaySelection() }
         .onChange(of: unusedPlannedSessions.count) { _, _ in resyncDaySelection() }
+        // Replace can swap the next workout without changing the count.
+        .onChange(of: nextUnusedPlanned?.id) { _, _ in resyncDaySelection() }
         .onChange(of: workoutVM.suspendedSession?.id) { _, _ in resyncDaySelection() }
         .task {
             await todayVM.fetchLastDurations(
@@ -205,11 +247,8 @@ struct TodayView: View {
         ) {
             if let id = confirmingPlannedID,
                let session = unusedPlannedSessions.first(where: { $0.id == id }) {
-                Button("Start \(session.day.rawValue)", role: .destructive) {
-                    workoutVM.abandonSuspendedAndStart(
-                        planned: session,
-                        rotationTrack: todayVM.selectedRotationTrack
-                    )
+                Button("Start \(PlannedBlockQueue.trackedDayTitle(dayName: session.day.rawValue, track: session.track))", role: .destructive) {
+                    workoutVM.abandonSuspendedAndStart(planned: session)
                     confirmingPlannedID = nil
                     previewPlannedID = nil
                 }
@@ -352,7 +391,7 @@ struct TodayView: View {
     private var header: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                Text(anchoredNow.formatted(.dateTime.weekday(.wide).month(.wide).day()))
                     .font(.uplift.text(13, weight: .medium))
                     .foregroundStyle(Color.uplift.fgMuted)
                 Text("Today")
@@ -362,7 +401,7 @@ struct TodayView: View {
             }
             Spacer(minLength: 8)
             Button {
-                showGymPass = true
+                Task { await openGymAccess() }
             } label: {
                 VStack(spacing: 4) {
                     ZStack {
@@ -379,12 +418,65 @@ struct TodayView: View {
                 }
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.todayGymPass)
             .accessibilityLabel("Show gym membership barcode")
+            .contextMenu {
+                ForEach(gymAccess.entries) { entry in
+                    Button(entry.trimmedName) {
+                        gymAccess.pin(entry)
+                        present(entry)
+                    }
+                    .accessibilityIdentifier(AccessibilityID.gymAccessSwitch(entry.trimmedName))
+                }
+            }
         }
         .padding(.top, 12)
-        .fullScreenCover(isPresented: $showGymPass) {
-            GymPassView()
+        .fullScreenCover(item: $passEntry) { entry in
+            GymPassView(entry: entry)
         }
+    }
+
+    private func openGymAccess() async {
+        var location: GeoPoint?
+        if gymAccess.entries.count > 1 {
+            let fix = await WhenInUseLocation.shared.requestOnce()
+            location = fix.map { GeoPoint(latitude: $0.coordinate.latitude, longitude: $0.coordinate.longitude) }
+            if let location,
+               let nearest = GymAccessChoice.nearest(
+                in: gymAccess.entries,
+                to: location,
+                within: GymAccessChoice.nearMeters
+               ) {
+                gymAccess.pin(nearest)
+            }
+        }
+        guard let entry = gymAccess.select(at: location) else {
+            passEntry = GymAccessEntry(
+                id: UUID(),
+                name: "",
+                latitude: nil,
+                longitude: nil,
+                isDefault: true,
+                method: .barcode,
+                barcodePayload: "",
+                symbology: .code128,
+                appPreset: .custom,
+                appOpenURL: "",
+                appStoreURL: "",
+                linkURL: ""
+            )
+            return
+        }
+        present(entry)
+    }
+
+    private func present(_ entry: GymAccessEntry) {
+        if entry.method == .barcode {
+            passEntry = entry
+            return
+        }
+        guard let url = entry.externalURL(canOpen: { UIApplication.shared.canOpenURL($0) }) else { return }
+        UIApplication.shared.open(url)
     }
 
     private func eyebrow(_ text: String) -> some View {
@@ -425,6 +517,7 @@ struct TodayView: View {
                         suggestedTrack: { workoutVM.suggestedRotationTrack(for: $0) }
                     )
                 }
+                .accessibilityIdentifier(AccessibilityID.todayDay(dayType.rawValue))
             }
         }
     }
@@ -440,7 +533,7 @@ struct TodayView: View {
         case .weekly:
             var cal = Calendar.current
             cal.firstWeekday = 2
-            guard let week = cal.dateInterval(of: .weekOfYear, for: .now) else { return [] }
+            guard let week = cal.dateInterval(of: .weekOfYear, for: anchoredNow) else { return [] }
             let thisWeek = Set(
                 completedSessions
                     .filter { week.contains($0.date) && cycleNames.contains($0.day.rawValue) }
@@ -505,6 +598,7 @@ struct TodayView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(AccessibilityID.todayEditDay)
         .accessibilityLabel("Edit \(todayVM.selectedDayType.rawValue) exercise list")
         .accessibilityHint("Edit this day's exercise list without starting a workout")
     }
@@ -526,6 +620,7 @@ struct TodayView: View {
             .foregroundStyle(Color.uplift.onAccent)
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(AccessibilityID.todayStart)
     }
 
     private var unusedPlannedSessions: [WorkoutSession] {
@@ -544,11 +639,17 @@ struct TodayView: View {
         let day = todayVM.selectedDayType.rawValue
         if isResume {
             if usesPlannedQueue {
-                return "Resume \(day)"
+                // Planned sessions keep their imported A/B week: "Resume Lower A".
+                let track = workoutVM.suspendedSession?.track ?? nextUnusedPlanned?.track ?? .every
+                return "Resume \(PlannedBlockQueue.trackedDayTitle(dayName: day, track: track))"
             }
             return "Resume \(day) · \(todayVM.selectedRotationTrack.sessionFilterLabel)"
         }
         if usesPlannedQueue {
+            // "Start Lower A" — the next planned session's own week, not Today's picker.
+            if let next = nextUnusedPlanned {
+                return "Start \(PlannedBlockQueue.trackedDayTitle(dayName: next.day.rawValue, track: next.track))"
+            }
             return "Start \(day)"
         }
         if selectedDayIsNextPlanned {
@@ -560,7 +661,8 @@ struct TodayView: View {
     private func startTapped() {
         if usesPlannedQueue, let next = nextUnusedPlanned {
             if isResume {
-                workoutVM.startPlannedSession(next, rotationTrack: todayVM.selectedRotationTrack)
+                // Planned sessions keep the imported A/B label. The picker is for ad-hoc days.
+                workoutVM.startPlannedSession(next)
                 return
             }
             todayVM.selectDayType(
@@ -600,6 +702,7 @@ struct TodayView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityIdentifier(AccessibilityID.todayCancel)
     }
 
     @ViewBuilder
@@ -628,7 +731,8 @@ struct TodayView: View {
                     id: session.id,
                     dayType: session.day,
                     liftCount: session.exerciseRecordsArray.count,
-                    isNext: index == 0
+                    isNext: index == 0,
+                    track: session.track
                 )
             }
     }
@@ -645,7 +749,7 @@ struct TodayView: View {
             confirmingPlannedID = session.id
             return
         }
-        workoutVM.startPlannedSession(session, rotationTrack: todayVM.selectedRotationTrack)
+        workoutVM.startPlannedSession(session)
         previewPlannedID = nil
     }
 
@@ -678,12 +782,4 @@ struct TodayView: View {
             )
         }
     }
-}
-
-#Preview {
-    TodayView(workoutVM: WorkoutViewModel(
-        modelContext: previewContainer.mainContext,
-        healthKitService: HealthKitWorkoutService()
-    ))
-    .modelContainer(previewContainer)
 }

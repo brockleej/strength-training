@@ -1,10 +1,3 @@
-//
-//  SettingsView.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-02-21.
-//
-
 import SwiftUI
 import SwiftData
 import UIKit
@@ -26,17 +19,7 @@ struct SettingsView: View {
         cancelTitle: "Cancel"
     )
     @State private var showRestoreConfirmation = false
-    @State private var pendingProgram: ProgramDocument?
-    @State private var pendingProgramPrompt = RestorePrompt(
-        title: "Add planned workouts?",
-        message: ProgramImportService.confirmationMessage(weekCount: 8),
-        confirmTitle: "Add workouts",
-        cancelTitle: "Don't add"
-    )
-    @State private var showProgramConfirmation = false
-    @State private var pendingReplaceSplitDocument: ProgramDocument?
-    @State private var pendingReplaceSplitSummary: ProgramImportSummary?
-    @State private var showReplaceSplitConfirm = false
+    @State private var pendingProgramImport: PendingProgramImport?
     @State private var pendingSplitDocument: ProgramDocument?
     @State private var showImportSplitConfirm = false
     @State private var showKeepPlannedAfterSplitConfirm = false
@@ -45,23 +28,18 @@ struct SettingsView: View {
     @State private var showSuccess = false
     @State private var successMessage = ""
 
-    @AppStorage("progressionAggressiveness")
-    private var aggressiveness: String = ProgressionAggressiveness.moderate.rawValue
-
-    @AppStorage(SplitSchedulePreferences.modeKey)
-    private var splitScheduleModeRaw: String = SplitScheduleMode.rolling.rawValue
-
     @AppStorage(RestTimerPreferences.enabledKey)
     private var restTimerEnabled: Bool = RestTimerPreferences.defaultEnabled
 
     @AppStorage(RestTimerPreferences.secondsKey)
     private var restTimerSeconds: Int = RestTimerPreferences.defaultSeconds
 
-    @AppStorage(RestTimerPreferences.soundEnabledKey)
-    private var restTimerSoundEnabled: Bool = RestTimerPreferences.defaultSoundEnabled
+    @AppStorage(RestAlertPreferences.endAlertKey)
+    private var restEndAlertRaw: String = RestAlertPreferences.endAlert.rawValue
 
-    @AppStorage(SetPrefillPreferences.modeKey)
-    private var setPrefillModeRaw: String = SetPrefillPreferences.defaultMode.rawValue
+    @Query(sort: \Gym.sortOrder) private var gyms: [Gym]
+    @State private var newGymName = ""
+    @State private var gymPendingDelete: Gym?
 
     @AppStorage(CoachAthletePreferences.enabledKey)
     private var coachFeaturesEnabled: Bool = false
@@ -80,74 +58,20 @@ struct SettingsView: View {
     @State private var bodyProfileDirty = false
     @State private var showBodyProfileSaved = false
 
-    @Bindable private var gymMembership = GymMembershipStore.shared
-
-    @State private var showGymPass = false
     @State private var showWelcomeGuide = false
     @State private var showCoachPicker = false
-    @State private var showClearPlannedConfirm = false
-
-    /// Cheap flag only — do not load every incomplete session or walk their sets.
-    @Query(
-        filter: #Predicate<WorkoutSession> {
-            $0.isCompleted == false && ($0.planState == "planned" || $0.planState == "skipped")
-        }
-    )
-    private var queuedPlannedSessions: [WorkoutSession]
-
-    private var plannedQueueOwnsToday: Bool {
-        !queuedPlannedSessions.isEmpty
-    }
 
     var body: some View {
         settingsStack
-            .alert(
-                pendingProgramPrompt.title,
-                isPresented: $showProgramConfirmation
-            ) {
-                Button(pendingProgramPrompt.cancelTitle) {
-                    pendingProgram = nil
+            .programImportAlert(pending: $pendingProgramImport) { result, mode in
+                switch result {
+                case .success(let imported):
+                    successMessage = ProgramImportService.resultMessage(summary: imported.summary, mode: mode)
+                    showSuccess = true
+                case .failure(let error):
+                    errorMessage = error.localizedDescription
+                    showError = true
                 }
-                Button(pendingProgramPrompt.confirmTitle) {
-                    if let document = pendingProgram {
-                        performProgramImport(document, shiftStartToToday: false)
-                    }
-                    pendingProgram = nil
-                }
-                Button(ProgramImportService.replaceUnusedPlanTitle, role: .destructive) {
-                    if let document = pendingProgram {
-                        performProgramImport(
-                            document,
-                            shiftStartToToday: false,
-                            replaceUnusedPlan: true
-                        )
-                    }
-                    pendingProgram = nil
-                }
-                Button(ProgramImportService.startThisBlockTodayTitle) {
-                    if let document = pendingProgram {
-                        performProgramImport(document, shiftStartToToday: true)
-                    }
-                    pendingProgram = nil
-                }
-            } message: {
-                Text(pendingProgramPrompt.message)
-            }
-            .alert(
-                ProgramImportService.useThisSplitTitle,
-                isPresented: $showReplaceSplitConfirm
-            ) {
-                Button(ProgramImportService.keepCurrentSplitTitle, role: .cancel) {
-                    finishProgramImport(replacedSplit: false)
-                }
-                Button(ProgramImportService.useThisSplitConfirmTitle) {
-                    if let document = pendingReplaceSplitDocument {
-                        ProgramImportService.replaceSplit(from: document, context: modelContext)
-                    }
-                    finishProgramImport(replacedSplit: true)
-                }
-            } message: {
-                Text(ProgramImportService.replaceSplitMessage())
             }
             .alert(
                 ProgramImportService.importSplitTitle,
@@ -215,11 +139,7 @@ struct SettingsView: View {
     private var settingsStack: some View {
         NavigationStack {
             List {
-                upperSettings
-                middleSettings
-                lowerSettings
-                appleHealthSection
-                iCloudSyncSection
+                settingsHub
             }
             .scrollContentBackground(.hidden)
             .background(Color.uplift.bgElev)
@@ -244,9 +164,6 @@ struct SettingsView: View {
                     .fontWeight(.semibold)
                 }
             }
-            .fullScreenCover(isPresented: $showGymPass) {
-                GymPassView()
-            }
             .fullScreenCover(isPresented: $showWelcomeGuide) {
                 FirstRunView(showsSplitSetup: false) {
                     showWelcomeGuide = false
@@ -258,16 +175,22 @@ struct SettingsView: View {
                 }
             }
             .confirmationDialog(
-                "Remove unused planned workouts?",
-                isPresented: $showClearPlannedConfirm,
+                "Delete \(gymPendingDelete?.name ?? "this gym")?",
+                isPresented: Binding(
+                    get: { gymPendingDelete != nil },
+                    set: { if !$0 { gymPendingDelete = nil } }
+                ),
                 titleVisibility: .visible
             ) {
-                Button("Remove leftover plan", role: .destructive) {
-                    ProgramImportService.removeUnusedPlannedSessions(context: modelContext)
+                Button("Delete gym", role: .destructive) {
+                    if let gym = gymPendingDelete {
+                        GymLibrary.deleteTravelGym(gym, in: modelContext)
+                    }
+                    gymPendingDelete = nil
                 }
-                Button("Cancel", role: .cancel) {}
+                Button("Cancel", role: .cancel) { gymPendingDelete = nil }
             } message: {
-                Text("Deletes planned workouts you haven’t started. Finished workouts stay in History.")
+                Text("Its stack profiles are deleted. Finished workouts keep the gym name.")
             }
             .fileImporter(
                 isPresented: $isImporting,
@@ -276,94 +199,68 @@ struct SettingsView: View {
             ) { result in
                 handleImportResult(result)
             }
+            #if DEBUG
+            .task {
+                guard let data = UITestLaunch.consumePendingBackup() else { return }
+                stageRestoreConfirmation(from: data)
+            }
+            #endif
         }
     }
 
     // MARK: - iCloud Sync Section
 
     @ViewBuilder
+    private var settingsHub: some View {
+        settingsLink("Appearance", systemImage: "paintpalette", id: AccessibilityID.settingsAppearance) {
+            AppearanceSettingsView()
+        }
+        settingsLink("Workout defaults", systemImage: "timer", id: AccessibilityID.settingsWorkoutDefaults) {
+            List { upperSettings }
+                .settingsPage("Workout defaults")
+        }
+        settingsLink("Units", systemImage: "scalemass", id: AccessibilityID.settingsUnits) {
+            UnitsSettingsView()
+        }
+        settingsLink("Gyms", systemImage: "mappin.and.ellipse", id: AccessibilityID.settingsGyms) {
+            List { gymsSettings }
+                .settingsPage("Gyms")
+        }
+        settingsLink("Data & Backup", systemImage: "externaldrive", id: AccessibilityID.settingsDataBackup) {
+            List {
+                lowerSettings
+                appleHealthSection
+                iCloudSyncSection
+            }
+            .settingsPage("Data & Backup")
+        }
+        settingsLink("About", systemImage: "info.circle", id: AccessibilityID.settingsAbout) {
+            List {
+                middleSettings
+                welcomeSettings
+            }
+            .settingsPage("About")
+        }
+    }
+
+    private func settingsLink<Destination: View>(
+        _ title: String,
+        systemImage: String,
+        id: String,
+        @ViewBuilder destination: () -> Destination
+    ) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            Label(title, systemImage: systemImage)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        }
+        .accessibilityIdentifier(id)
+        .listRowBackground(Color.uplift.surface1)
+    }
+
+    @ViewBuilder
     private var upperSettings: some View {
-                Section {
-                    NavigationLink {
-                        TrainingSplitSettingsView()
-                    } label: {
-                        Label("Edit training split", systemImage: "calendar")
-                    }
-                    if plannedQueueOwnsToday {
-                        Text(PlannedBlockQueue.splitPausedWhileQueued)
-                            .font(.uplift.text(13, weight: .medium))
-                            .foregroundStyle(Color.uplift.fgMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                } header: {
-                    sectionHeader("Training split")
-                } footer: {
-                    if plannedQueueOwnsToday {
-                        sectionFooter("Today still shows the planned list. Edit day colors and icons here.")
-                    }
-                }
-                .listRowBackground(Color.uplift.surface1)
-
-                Section {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Today’s day schedule")
-                            .font(.uplift.text(15, weight: .semibold))
-                            .foregroundStyle(Color.uplift.fg)
-                        UpliftSegmentedControl(
-                            segments: SplitScheduleMode.allCases.map {
-                                UpliftSegment(id: $0.rawValue, label: $0.shortTitle)
-                            },
-                            selection: $splitScheduleModeRaw
-                        )
-                        Text((SplitScheduleMode(rawValue: splitScheduleModeRaw) ?? .rolling).detail)
-                            .font(.uplift.text(12, weight: .medium))
-                            .foregroundStyle(Color.uplift.fgDim)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.vertical, 4)
-                } header: {
-                    sectionHeader("Rolling / Weekly")
-                }
-                .listRowBackground(Color.uplift.surface1)
-
-                Section {
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Next set defaults to")
-                            .font(.uplift.text(15, weight: .semibold))
-                            .foregroundStyle(Color.uplift.fg)
-                        UpliftSegmentedControl(
-                            segments: SetPrefillMode.allCases.map {
-                                UpliftSegment(id: $0.rawValue, label: $0.title)
-                            },
-                            selection: $setPrefillModeRaw
-                        )
-                        Text((SetPrefillMode(rawValue: setPrefillModeRaw) ?? SetPrefillPreferences.defaultMode).detail)
-                            .font(.uplift.text(12, weight: .medium))
-                            .foregroundStyle(Color.uplift.fgDim)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .padding(.vertical, 4)
-                } header: {
-                    sectionHeader("Next set default")
-                }
-                .listRowBackground(Color.uplift.surface1)
-
-                Section {
-                    UpliftSegmentedControl(
-                        segments: ProgressionAggressiveness.allCases.map { mode in
-                            UpliftSegment(id: mode.rawValue, label: mode.rawValue)
-                        },
-                        selection: $aggressiveness
-                    )
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                    .padding(.vertical, 4)
-                } header: {
-                    sectionHeader("Progression")
-                } footer: {
-                    sectionFooter("How quickly weight or reps go up after consistent sessions. Moderate ≈ after 2; Conservative ≈ after 3.")
-                }
-                .listRowBackground(Color.uplift.surface1)
-
                 Section {
                     Toggle(isOn: $restTimerEnabled) {
                         Label("Rest timer", systemImage: "timer")
@@ -371,10 +268,16 @@ struct SettingsView: View {
                     .tint(Color.uplift.accent)
 
                     if restTimerEnabled {
-                        Toggle(isOn: $restTimerSoundEnabled) {
-                            Label("Countdown sounds", systemImage: "speaker.wave.2.fill")
+                    Picker(selection: $restEndAlertRaw) {
+                        ForEach(RestEndAlert.allCases, id: \.rawValue) { alert in
+                            Text(alert.title).tag(alert.rawValue)
                         }
-                        .tint(Color.uplift.accent)
+                    } label: {
+                        Label("End alert", systemImage: "speaker.wave.2.fill")
+                    }
+                    .pickerStyle(.menu)
+                    .tint(Color.uplift.accent)
+                    .accessibilityIdentifier(AccessibilityID.settingsEndAlert)
 
                         VStack(alignment: .leading, spacing: 10) {
                             HStack {
@@ -420,7 +323,7 @@ struct SettingsView: View {
                 } header: {
                     sectionHeader("Timer")
                 } footer: {
-                    sectionFooter("Default length for new lifts. On Focus you can turn rest on/off per exercise (useful for supersets). Sounds are ticks then a go chirp; off = haptics only.")
+                    sectionFooter("Default length for new lifts. On Focus you can turn rest on/off per exercise (useful for supersets). End alert sounds play while RockLog is on screen and lower other audio briefly instead of stopping it. Away from the app you get one “Rest is over” notification (none when End alert is Off).")
                 }
                 .listRowBackground(Color.uplift.surface1)
 
@@ -515,53 +418,6 @@ struct SettingsView: View {
                 .onAppear { loadBodyProfileDraft() }
 
                 Section {
-                    TextField(
-                        "Label",
-                        text: $gymMembership.label,
-                        prompt: Text(GymMembershipPreferences.defaultLabel)
-                    )
-                    .font(.uplift.text(15, weight: .medium))
-                    .foregroundStyle(Color.uplift.fg)
-                    .textInputAutocapitalization(.words)
-
-                    TextField("Member ID / barcode number", text: $gymMembership.code)
-                        .font(.uplift.mono(15, weight: .medium))
-                        .foregroundStyle(Color.uplift.fg)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.asciiCapable)
-
-                    Picker("Format", selection: $gymMembership.formatRaw) {
-                        ForEach(GymMembershipPreferences.Format.allCases) { format in
-                            Text(format.title).tag(format.rawValue)
-                        }
-                    }
-                    .font(.uplift.text(15, weight: .medium))
-
-                    Button {
-                        showGymPass = true
-                    } label: {
-                        Label(
-                            gymMembership.isConfigured
-                                ? "Show gym pass"
-                                : "Preview pass (add ID first)",
-                            systemImage: "barcode.viewfinder"
-                        )
-                        .foregroundStyle(
-                            gymMembership.isConfigured
-                                ? Color.uplift.accent
-                                : Color.uplift.fgDim
-                        )
-                    }
-                    .disabled(!gymMembership.isConfigured)
-                } header: {
-                    sectionHeader("Gym pass")
-                } footer: {
-                    sectionFooter("Number under your membership barcode. Syncs via iCloud. Open from Today’s barcode button at check-in.")
-                }
-                .listRowBackground(Color.uplift.surface1)
-
-                Section {
                     Toggle(isOn: $coachFeaturesEnabled) {
                         Label("Use RockCoach", systemImage: "person.2")
                     }
@@ -613,43 +469,84 @@ struct SettingsView: View {
     }
 
     @ViewBuilder
-    private var lowerSettings: some View {
-                Section {
-                    Button {
-                        isImporting = true
-                    } label: {
-                        Label("Add planned workouts", systemImage: "calendar.badge.plus")
-                            .foregroundStyle(Color.uplift.accent)
-                    }
-                    Button {
-                        isImporting = true
-                    } label: {
-                        Label("Import training split", systemImage: "rectangle.split.3x1")
-                            .foregroundStyle(Color.uplift.accent)
-                    }
-                    Button(action: sharePlannedWorkoutInstructions) {
-                        Label("Instructions for AI", systemImage: "doc.text")
-                            .foregroundStyle(Color.uplift.accent)
-                    }
-                    if plannedQueueOwnsToday {
-                        Button(role: .destructive) {
-                            showClearPlannedConfirm = true
-                        } label: {
-                            Label("Remove unused planned workouts", systemImage: "trash")
-                        }
-                    }
-                } header: {
-                    sectionHeader("Planned workouts")
-                } footer: {
-                    sectionFooter("Instructions for AI covers planned workouts and a training split. Import training split replaces days and lifts, then asks about leftover planned workouts. History stays.")
+    private var gymsSettings: some View {
+        Section {
+            if gyms.isEmpty {
+                Text("Home")
+                    .foregroundStyle(Color.uplift.fgMuted)
+                    .accessibilityIdentifier(AccessibilityID.settingsGym)
+            }
+            ForEach(gyms) { gym in
+                Button(gym.isHome ? "\(gym.name) · default" : gym.name) {
+                    GymLibrary.select(gym)
                 }
-                .listRowBackground(Color.uplift.surface1)
+                .foregroundStyle(Color.uplift.fg)
+                .accessibilityIdentifier(gym.isHome ? AccessibilityID.settingsGym : "settings.gym.\(gym.name)")
+                .contextMenu {
+                    if !gym.isHome {
+                        Button("Make default") { GymLibrary.makeHome(gym, in: modelContext) }
+                        Button("Delete", role: .destructive) { gymPendingDelete = gym }
+                    }
+                }
+            }
+            TextField("New gym", text: $newGymName)
+                .accessibilityIdentifier(AccessibilityID.settingsNewGym)
+                .onSubmit {
+                    let trimmed = newGymName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !trimmed.isEmpty, !GymLibrary.nameIsTaken(trimmed, in: modelContext) else { return }
+                    let gym = Gym(name: trimmed, sortOrder: gyms.count)
+                    modelContext.insert(gym)
+                    ModelSave.logged(modelContext, action: "add-gym")
+                    GymLibrary.select(gym)
+                    newGymName = ""
+                }
+        } header: {
+            sectionHeader("Gym")
+        } footer: {
+            sectionFooter("Home is the default. A lift uses this gym's stack, then Home, then 5 lb.")
+        }
+        .listRowBackground(Color.uplift.surface1)
 
+        Section {
+            NavigationLink {
+                GymAccessSettingsView()
+            } label: {
+                Label("Gym Access", systemImage: "barcode.viewfinder")
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+            .accessibilityIdentifier(AccessibilityID.settingsGymAccess)
+        } footer: {
+            sectionFooter("Barcodes, an app such as Kisi, or a link. Today’s Gym pass button uses the only saved gym, or the nearest one within 150 m.")
+        }
+        .listRowBackground(Color.uplift.surface1)
+    }
+
+    @ViewBuilder
+    private var welcomeSettings: some View {
+        Section {
+            Button {
+                showWelcomeGuide = true
+            } label: {
+                Label("Welcome guide", systemImage: "book")
+                    .foregroundStyle(Color.uplift.accent)
+            }
+            .accessibilityIdentifier(AccessibilityID.settingsWelcome)
+        } header: {
+            sectionHeader("Welcome guide")
+        } footer: {
+            sectionFooter("Same pages as first launch: Today, logging (assist, sides, warm-up, Done), History, Progress.")
+        }
+        .listRowBackground(Color.uplift.surface1)
+    }
+
+    @ViewBuilder
+    private var lowerSettings: some View {
                 Section {
                     Button(action: exportBackup) {
                         Label("Export backup", systemImage: "square.and.arrow.up")
                             .foregroundStyle(Color.uplift.accent)
                     }
+                    .accessibilityIdentifier(AccessibilityID.settingsExport)
 
                     Button {
                         isImporting = true
@@ -657,24 +554,11 @@ struct SettingsView: View {
                         Label("Restore from backup", systemImage: "square.and.arrow.down")
                             .foregroundStyle(Color.uplift.customBadge)
                     }
+                    .accessibilityIdentifier(AccessibilityID.settingsRestore)
                 } header: {
                     sectionHeader("Backup")
                 } footer: {
                     sectionFooter("This is your save/export — a JSON of this phone’s log. Restore asks before replacing your current split and exercises. Planned-workout files above do not replace history.")
-                }
-                .listRowBackground(Color.uplift.surface1)
-
-                Section {
-                    Button {
-                        showWelcomeGuide = true
-                    } label: {
-                        Label("Welcome guide", systemImage: "book")
-                            .foregroundStyle(Color.uplift.accent)
-                    }
-                } header: {
-                    sectionHeader("Welcome guide")
-                } footer: {
-                    sectionFooter("Same pages as first launch: Today, logging (assist, sides, warm-up, Done), History, Progress.")
                 }
                 .listRowBackground(Color.uplift.surface1)
 
@@ -729,7 +613,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Label("Local Storage Only", systemImage: "iphone")
                         .foregroundStyle(Color.uplift.fgMuted)
-                    Text("iCloud sync is off in this build (Personal Team cannot use CloudKit). Use Export Backup to keep a copy.")
+                    Text("iCloud sync is off in this build. Workouts stay on this iPhone. Use Export Backup to keep your data safe.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -825,6 +709,9 @@ struct SettingsView: View {
         }
         .listRowBackground(Color.uplift.surface1)
         .task {
+            #if DEBUG
+            if UITestLaunch.isEnabled { return }
+            #endif
             guard CloudKitSyncService.isEnabled else { return }
             await cloudKitSyncService.checkAccountStatus()
         }
@@ -894,7 +781,7 @@ struct SettingsView: View {
         // Normalize draft text after save (empty if cleared).
         loadBodyProfileDraft()
         showBodyProfileSaved = true
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        HapticService.success()
     }
 
     private static func formatDraftNumber(_ value: Double) -> String {
@@ -921,15 +808,6 @@ struct SettingsView: View {
     }
 
     // MARK: - Actions
-
-    private func sharePlannedWorkoutInstructions() {
-        do {
-            ShareSheetPresenter.presentFile(try ProgramAuthoringGuide.writeFile())
-        } catch {
-            errorMessage = error.localizedDescription
-            showError = true
-        }
-    }
 
     private func exportBackup() {
         do {
@@ -994,25 +872,35 @@ struct SettingsView: View {
                 let data = try Data(contentsOf: url)
                 switch try IncomingRockLogFile.parse(data) {
                 case .program(let document):
-                    pendingProgram = document
-                    pendingProgramPrompt = ProgramImportService.summarize(document).confirmationPrompt
-                    showProgramConfirmation = true
+                    pendingProgramImport = PendingProgramImport(
+                        document: document,
+                        prompt: ProgramImportService.importPrompt(for: document, context: modelContext)
+                    )
                 case .split(let document):
                     pendingSplitDocument = document
                     showImportSplitConfirm = true
                 case .backup(let backupData):
-                    let backup = try BackupService.decode(backupData)
-                    let current = BackupService.summarizeStore(context: modelContext)
-                    let incoming = BackupService.summarize(backup: backup)
-                    pendingRestoreData = backupData
-                    pendingRestorePrompt = BackupService.restorePrompt(current: current, incoming: incoming)
-                    showRestoreConfirmation = true
+                    stageRestoreConfirmation(from: backupData)
                 }
             } catch {
                 errorMessage = error.localizedDescription
                 showError = true
             }
         case .failure(let error):
+            errorMessage = error.localizedDescription
+            showError = true
+        }
+    }
+
+    private func stageRestoreConfirmation(from backupData: Data) {
+        do {
+            let opened = try BackupService.open(backupData)
+            let current = BackupService.summarizeStore(context: modelContext)
+            let incoming = BackupService.summarize(backup: opened.backup, inspection: opened.inspection)
+            pendingRestoreData = backupData
+            pendingRestorePrompt = BackupService.restorePrompt(current: current, incoming: incoming)
+            showRestoreConfirmation = true
+        } catch {
             errorMessage = error.localizedDescription
             showError = true
         }
@@ -1041,55 +929,25 @@ struct SettingsView: View {
         showSuccess = true
     }
 
-    private func performProgramImport(
-        _ document: ProgramDocument,
-        shiftStartToToday: Bool,
-        replaceUnusedPlan: Bool = false
-    ) {
-        do {
-            let result = try ProgramImportService.importDocument(
-                document,
-                context: modelContext,
-                shiftingStartTo: shiftStartToToday ? Calendar.current.startOfDay(for: .now) : nil,
-                replaceUnusedPlan: replaceUnusedPlan
-            )
-            pendingReplaceSplitDocument = document
-            pendingReplaceSplitSummary = result.summary
-            // Next run loop so this alert can replace the import confirm.
-            Task { @MainActor in
-                showReplaceSplitConfirm = true
-            }
-        } catch {
-            errorMessage = error.localizedDescription
-            showError = true
-        }
-    }
-
-    private func finishProgramImport(replacedSplit: Bool) {
-        let summary = pendingReplaceSplitSummary
-        pendingReplaceSplitDocument = nil
-        pendingReplaceSplitSummary = nil
-        guard let summary else { return }
-        let message = ProgramImportService.resultMessage(
-            summary: summary,
-            replacedSplit: replacedSplit
-        )
-        Task { @MainActor in
-            successMessage = message
-            showSuccess = true
-        }
-    }
-
     private func performRestore(data: Data) {
         Task { @MainActor in
             do {
                 let report = try await BackupService.restoreAfterTearingDownUI(from: data, context: modelContext)
-                successMessage = report.userFacingSummary
-                showSuccess = true
+                RestoreNotice.shared.present(report.userFacingSummary)
             } catch {
                 errorMessage = error.localizedDescription
                 showError = true
             }
         }
+    }
+}
+
+extension View {
+    func settingsPage(_ title: String) -> some View {
+        self
+            .scrollContentBackground(.hidden)
+            .background(Color.uplift.bgElev)
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
     }
 }

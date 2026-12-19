@@ -253,3 +253,70 @@ final class FocusTargetLogicTests: XCTestCase {
         XCTAssertEqual(best?.reps, 5)
     }
 }
+
+@MainActor
+final class FocusSetEditTests: XCTestCase {
+    private let prefill = FocusTargetLogic.Prefill(weight: 45, reps: 5, weightDelta: nil, repsDelta: nil)
+
+    /// Both the row gesture and the accessibility action call enterEdit.
+    /// A second call must stay on that set.
+    func test_enterEditTwiceStaysOnTheSameSet() {
+        let vm = FocusViewModel(prefill: prefill)
+        let set = SetRecord(setNumber: 1, weightLbs: 135, reps: 8)
+        vm.enterEdit(set: set)
+        vm.enterEdit(set: set)
+        XCTAssertEqual(vm.editingSetID, set.id)
+        XCTAssertEqual(vm.weight, 135)
+        XCTAssertEqual(vm.reps, 8)
+    }
+
+    func test_cancelEditClearsTheSelection() {
+        let vm = FocusViewModel(prefill: prefill)
+        let set = SetRecord(setNumber: 1, weightLbs: 135, reps: 8)
+        vm.enterEdit(set: set)
+        vm.cancelEdit(restore: prefill)
+        XCTAssertNil(vm.editingSetID)
+        XCTAssertEqual(vm.weight, prefill.weight)
+    }
+
+    func test_enterEditSetsIDAndRowLabelContainsEditing() {
+        let vm = FocusViewModel(prefill: prefill)
+        let set = SetRecord(setNumber: 1, weightLbs: 135, reps: 8)
+        XCTAssertNil(vm.editingSetID)
+        vm.enterEdit(set: set)
+        XCTAssertEqual(vm.editingSetID, set.id)
+        let label = FocusSetRowLabel.text(
+            setNumber: set.setNumber,
+            isSelected: vm.editingSetID == set.id,
+            weightPart: "135 pounds",
+            repsPart: "8 reps",
+            isWarmup: false
+        )
+        XCTAssertTrue(label.contains("editing"))
+        let idle = FocusSetRowLabel.text(
+            setNumber: set.setNumber,
+            isSelected: false,
+            weightPart: "135 pounds",
+            repsPart: "8 reps",
+            isWarmup: false
+        )
+        XCTAssertFalse(idle.contains("editing"))
+    }
+
+    func test_setRemovedOutsideOnDeleteRestoresLogControl() {
+        let vm = FocusViewModel(prefill: prefill)
+        let set = SetRecord(setNumber: 1, weightLbs: 135, reps: 8)
+        let other = SetRecord(setNumber: 2, weightLbs: 145, reps: 5)
+        vm.enterEdit(set: set)
+        XCTAssertEqual(
+            FocusLogControl.identifier(isEditing: vm.isEditingSet),
+            AccessibilityID.focusUpdateSet
+        )
+        vm.clearEditIfSetNoLongerListed([other.id], restore: prefill)
+        XCTAssertNil(vm.editingSetID)
+        XCTAssertEqual(
+            FocusLogControl.identifier(isEditing: vm.isEditingSet),
+            AccessibilityID.focusLogSet
+        )
+    }
+}

@@ -1,10 +1,5 @@
-//
-//  TrainingBlock.swift
-//  RockLog
-//
 //  An imported training block (rocklog.program.v1). Sessions hang off
 //  WorkoutSession.trainingBlock; deleting a block does not delete history.
-//
 
 import Foundation
 import SwiftData

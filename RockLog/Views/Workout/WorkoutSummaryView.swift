@@ -1,11 +1,6 @@
-//
-//  WorkoutSummaryView.swift
-//  RockLog
-//
 //  Post-finish summary (after the effort-rating sheet resolves).
 //  Done → back to Today. View Details → SessionDetailView pushed in the
 //  Workout tab's stack.
-//
 
 import SwiftUI
 import SwiftData
@@ -58,14 +53,7 @@ struct WorkoutSummaryView: View {
                     Text("\(session.day.rawValue) · \(session.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))")
                         .font(.uplift.text(14, weight: .medium))
                         .foregroundStyle(Color.uplift.fgMuted)
-                    if let badge = session.track.badge {
-                        Text(badge)
-                            .font(.uplift.text(11, weight: .bold))
-                            .foregroundStyle(Color.uplift.accent)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(Color.uplift.accent.opacity(0.16)))
-                    }
+                    RotationTrackBadge(track: session.track)
                     if let rating = session.effortRating {
                         Text("Effort \(rating) · \(EffortScale.label(for: rating))")
                             .font(.uplift.text(11, weight: .semibold))
@@ -79,6 +67,7 @@ struct WorkoutSummaryView: View {
 
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 20) {
                     BigStat(label: "Duration", value: durationText, unit: durationText == "—" ? nil : "min")
+                        .accessibilityIdentifier(AccessibilityID.summaryDuration)
                     BigStat(label: "Volume", value: TodayStats.formatVolume(SessionMath.volume(of: session)), unit: "lb")
                     BigStat(label: "Sets", value: "\(SessionMath.setCount(of: session))")
                     BigStat(label: "PRs", value: "\(prCount)", tone: prCount > 0 ? .uplift.pr : .uplift.fg)
@@ -182,7 +171,7 @@ struct WorkoutSummaryView: View {
             Button {
                 workoutVM.dismissSummaryToToday()
             } label: {
-                Text("Done")
+                Text("Close")
                     .font(.uplift.text(15, weight: .semibold))
                     .padding(.vertical, 14)
                     .padding(.horizontal, 18)
@@ -190,6 +179,7 @@ struct WorkoutSummaryView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.summaryDone)
 
             Button {
                 workoutVM.dismissSummaryToDetail()
@@ -202,6 +192,7 @@ struct WorkoutSummaryView: View {
                     .foregroundStyle(Color.uplift.onAccent)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.summaryDetails)
         }
         .padding(.bottom, 12)
     }
@@ -251,20 +242,4 @@ struct WorkoutSummaryView: View {
     private var prCount: Int {
         SessionMath.e1RMPRCount(for: session, allSessions: completedSessions)
     }
-}
-
-#Preview {
-    WorkoutSummaryView(
-        session: {
-            let descriptor = FetchDescriptor<WorkoutSession>()
-            return (try? previewContainer.mainContext.fetch(descriptor))?.first
-                ?? WorkoutSession(dayType: .arms)
-        }(),
-        workoutVM: WorkoutViewModel(
-            modelContext: previewContainer.mainContext,
-            healthKitService: HealthKitWorkoutService()
-        )
-    )
-    .modelContainer(previewContainer)
-    .preferredColorScheme(.dark)
 }

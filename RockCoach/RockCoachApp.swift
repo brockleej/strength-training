@@ -1,8 +1,3 @@
-//
-//  RockCoachApp.swift
-//  RockCoach
-//
-
 import SwiftUI
 import SwiftData
 
@@ -10,7 +5,9 @@ import SwiftData
 struct RockCoachApp: App {
     @State private var container: ModelContainer?
     @State private var storeError: String?
+    @State private var storeAttempt = 0
     @State private var inbox = ImportInbox.shared
+    @State private var appearance = CoachAppearanceStore.shared
 
     var body: some Scene {
         WindowGroup {
@@ -20,31 +17,35 @@ struct RockCoachApp: App {
                         .modelContainer(container)
                         .environment(inbox)
                         .onOpenURL { inbox.receive($0) }
-                } else if let storeError {
+                } else if let storeMessage = storeError {
                     RockCoachLaunchPlaceholder(showsProgress: false)
                         .overlay(alignment: .bottom) {
                             VStack(spacing: 12) {
-                                Text(storeError)
+                                Text(storeMessage)
                                     .font(.footnote)
                                     .foregroundStyle(Color.coach.muted)
                                     .multilineTextAlignment(.center)
                                     .padding(.horizontal, 28)
-                                Button("Try again") {
-                                    self.storeError = nil
+                                Button("Retry") {
+                                    storeError = nil
+                                    storeAttempt += 1
                                 }
                                 .font(.headline)
                                 .foregroundStyle(Color.coach.accent)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .accessibilityIdentifier("store.retry")
                             }
                             .padding(.bottom, 48)
                         }
                 } else {
                     RockCoachLaunchPlaceholder(showsProgress: true)
-                        .task { await openStore() }
+                        .task(id: storeAttempt) { await openStore() }
                 }
             }
             .preferredColorScheme(.dark)
-            .tint(Color.coach.accent)
+            .tint(appearance.theme.accent)
             .background(Color.coach.bg.ignoresSafeArea())
+            .task { await appearance.applyStoredIcon() }
         }
     }
 

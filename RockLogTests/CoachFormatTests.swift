@@ -8,7 +8,7 @@ import SwiftData
 @testable import RockLog
 
 @MainActor
-final class CoachFormatTests: XCTestCase {
+final class CoachFormatTests: RockLogStoreTestCase {
 
     func test_codec_roundTrip() throws {
         let doc = sampleDocument()
@@ -17,6 +17,17 @@ final class CoachFormatTests: XCTestCase {
         XCTAssertEqual(decoded, doc)
         XCTAssertFalse(String(data: data, encoding: .utf8)!.contains("tonnage"))
         XCTAssertFalse(String(data: data, encoding: .utf8)!.contains("volume"))
+    }
+
+    func test_sessionTimeZone_roundTripsAndOlderFilesOmitIt() throws {
+        var stamped = sampleDocument()
+        stamped.session.timeZoneIdentifier = "America/Los_Angeles"
+        let decoded = try CoachSessionCodec.decode(try CoachSessionCodec.encode(stamped))
+        XCTAssertEqual(decoded.session.timeZoneIdentifier, "America/Los_Angeles")
+
+        var legacy = sampleDocument()
+        legacy.session.timeZoneIdentifier = nil
+        XCTAssertNil(try CoachSessionCodec.decode(try CoachSessionCodec.encode(legacy)).session.timeZoneIdentifier)
     }
 
     func test_codec_rejectsWrongFormat() throws {
@@ -32,10 +43,10 @@ final class CoachFormatTests: XCTestCase {
 
     func test_codec_rejectsNewerVersion() throws {
         var doc = sampleDocument()
-        doc.schemaVersion = 2
+        doc.schemaVersion = 3
         let data = try CoachSessionCodec.encode(doc)
         XCTAssertThrowsError(try CoachSessionCodec.decode(data)) { error in
-            guard case CoachSessionDocument.CoachFormatError.unsupportedVersion(2) = error else {
+            guard case CoachSessionDocument.CoachFormatError.unsupportedVersion(3) = error else {
                 return XCTFail("expected unsupportedVersion, got \(error)")
             }
         }
@@ -53,11 +64,10 @@ final class CoachFormatTests: XCTestCase {
 
     @MainActor
     func test_export_mapsSetsAndSkipsEmptyLifts() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
 
-        let bench = Exercise(name: "Bench", dayType: .push, muscleGroup: "Chest", sortOrder: 0)
-        let empty = Exercise(name: "Skipped Flye", dayType: .push, muscleGroup: "Chest", sortOrder: 1)
+        let bench = Exercise.make(name: "Bench", dayType: .push, muscleGroup: "Chest", sortOrder: 0)
+        let empty = Exercise.make(name: "Skipped Flye", dayType: .push, muscleGroup: "Chest", sortOrder: 1)
         let session = WorkoutSession(dayType: .push, date: Date(timeIntervalSince1970: 1_786_435_200))
         session.notes = "Felt strong"
         session.effortRating = 7
@@ -92,7 +102,7 @@ final class CoachFormatTests: XCTestCase {
         let doc = try CoachExportService.document(from: session, athlete: athlete)
 
         XCTAssertEqual(doc.format, "rocklog.coach.session")
-        XCTAssertEqual(doc.schemaVersion, 1)
+        XCTAssertEqual(doc.schemaVersion, 2)
         XCTAssertEqual(doc.athlete.displayName, "Lee")
         XCTAssertEqual(doc.session.dayType, "Push")
         XCTAssertEqual(doc.session.rotationTrack, "A")
@@ -191,7 +201,6 @@ final class CoachFormatTests: XCTestCase {
 
     @MainActor
     func test_export_oneSessionStaysSessionFormat_twoBecomeBatch() throws {
-        let container = try inMemoryContainer()
         let context = container.mainContext
         let athlete = CoachAthlete(
             id: UUID(uuidString: "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE")!,
@@ -229,6 +238,27 @@ final class CoachFormatTests: XCTestCase {
         let best = CoachProgression.bestWorkingSet(in: exercise)
         XCTAssertEqual(best?.weightLbs, 155)
         XCTAssertEqual(best?.reps, 10)
+        let tied = CoachExercisePayload(
+            id: UUID(),
+            name: "Row",
+            muscleGroup: "Back",
+            trainingMode: "Strength",
+            notes: nil,
+            sets: [
+                CoachSetPayload(setNumber: 1, weightLbs: 155, reps: 10, isWarmup: false, isEachSide: false, isAssisted: false, completedAt: nil),
+                CoachSetPayload(setNumber: 3, weightLbs: 155, reps: 10, isWarmup: false, isEachSide: false, isAssisted: false, completedAt: nil),
+            ]
+        )
+        XCTAssertEqual(CoachProgression.bestWorkingSet(in: tied)?.setNumber, 3)
+    }
+
+    func test_reader_acceptsSchema1_andRefusesZero() throws {
+        var current = sampleDocument()
+        current.schemaVersion = 1
+        let data = try CoachSessionCodec.encode(current)
+        XCTAssertEqual(try CoachSessionCodec.decode(data).schemaVersion, 1)
+        current.schemaVersion = 0
+        XCTAssertThrowsError(try CoachSessionCodec.decode(try CoachSessionCodec.encode(current)))
     }
 
     private func sampleDocument(
@@ -283,7 +313,7 @@ final class CoachFormatTests: XCTestCase {
         weight: Double,
         in context: ModelContext
     ) throws -> WorkoutSession {
-        let exercise = Exercise(name: "Lift", dayType: day, muscleGroup: "Chest", sortOrder: 0)
+        let exercise = Exercise.make(name: "Lift", dayType: day, muscleGroup: "Chest", sortOrder: 0)
         let session = WorkoutSession(dayType: day, date: date)
         session.isCompleted = true
         let record = ExerciseRecord(trainingMode: .highWeightLowReps, sortOrder: 0)
@@ -299,19 +329,5 @@ final class CoachFormatTests: XCTestCase {
         context.insert(set)
         try context.save()
         return session
-    }
-
-    @MainActor
-    private func inMemoryContainer() throws -> ModelContainer {
-        let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        return try ModelContainer(
-            for: Exercise.self,
-            WorkoutSession.self,
-            ExerciseRecord.self,
-            SetRecord.self,
-            SplitDay.self,
-            BodyMetricEntry.self,
-            configurations: config
-        )
     }
 }

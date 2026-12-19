@@ -1,8 +1,3 @@
-//
-//  GlassHeader.swift
-//  RockLog
-//
-
 import SwiftUI
 
 /// Frosted top header for in-workout screens: content row over a blur +
@@ -43,34 +38,4 @@ struct GlassHeader<Content: View>: View {
                     .ignoresSafeArea(edges: .top)
             }
     }
-}
-
-#Preview("GlassHeader") {
-    ZStack(alignment: .top) {
-        ScrollView {
-            VStack(spacing: 12) {
-                ForEach(0..<20) { i in
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color.uplift.surface1)
-                        .frame(height: 64)
-                        .overlay(Text("Row \(i)").foregroundStyle(Color.uplift.fgMuted))
-                }
-            }
-            .padding(.top, 56)
-            .padding(.horizontal, 20)
-        }
-        .background(Color.uplift.bgElev)
-
-        GlassHeader {
-            CircleButton(icon: "chevron.down", accessibilityLabel: "Minimize") {}
-            Spacer()
-            Text("LEG DAY")
-                .font(.uplift.text(11, weight: .semibold))
-                .tracking(0.4)
-                .foregroundStyle(Color.uplift.fgMuted)
-            Spacer()
-            CircleButton(icon: "ellipsis", accessibilityLabel: "More") {}
-        }
-    }
-    .preferredColorScheme(.dark)
 }

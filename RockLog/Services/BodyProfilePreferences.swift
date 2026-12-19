@@ -1,10 +1,5 @@
-//
-//  BodyProfilePreferences.swift
-//  RockLog
-//
 //  Height, sex, and body weight for Navy body-fat / FFMI / assisted lifts.
 //  Local UserDefaults + iCloud KVS so values survive reinstall (same Apple ID).
-//
 
 import Foundation
 import Observation
@@ -56,8 +51,6 @@ final class BodyProfileStore {
         set { sexRaw = newValue.rawValue }
     }
 
-    var hasHeight: Bool { heightInches > 0 }
-    var hasWeight: Bool { weightPounds > 0 }
 
     private var isApplyingRemote = false
     private var kvsObserver: NSObjectProtocol?
@@ -66,7 +59,7 @@ final class BodyProfileStore {
         loadMerged()
         kvsObserver = NotificationCenter.default.addObserver(
             forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification,
-            object: NSUbiquitousKeyValueStore.default,
+            object: AppDefaults.cloud,
             queue: .main
         ) { [weak self] note in
             self?.applyExternalChange(note)
@@ -89,22 +82,14 @@ final class BodyProfileStore {
         self.sex = sex
     }
 
-    static func formatHeight(_ inches: Double) -> String {
-        guard inches > 0 else { return "—" }
-        let total = Int(inches.rounded())
-        let feet = total / 12
-        let rem = total % 12
-        return "\(feet)′\(rem)\""
-    }
-
     // MARK: - Private
 
     private func loadMerged() {
         isApplyingRemote = true
         defer { isApplyingRemote = false }
 
-        let defaults = UserDefaults.standard
-        let kvs = NSUbiquitousKeyValueStore.default
+        let defaults = AppDefaults.local
+        let kvs = AppDefaults.cloud
 
         weightPounds = preferredPositive(
             kvs.double(forKey: Self.weightKey),
@@ -150,8 +135,8 @@ final class BodyProfileStore {
         removeIfZero: Bool = false
     ) {
         guard !isApplyingRemote, value != old else { return }
-        let defaults = UserDefaults.standard
-        let kvs = NSUbiquitousKeyValueStore.default
+        let defaults = AppDefaults.local
+        let kvs = AppDefaults.cloud
         if removeIfZero, value <= 0 {
             defaults.removeObject(forKey: key)
             kvs.removeObject(forKey: key)
@@ -163,13 +148,13 @@ final class BodyProfileStore {
 
     private func persistString(_ value: String, key: String, old: String) {
         guard !isApplyingRemote, value != old else { return }
-        UserDefaults.standard.set(value, forKey: key)
-        NSUbiquitousKeyValueStore.default.set(value, forKey: key)
+        AppDefaults.local.set(value, forKey: key)
+        AppDefaults.cloud.set(value, forKey: key)
     }
 
     private func persistAll() {
-        let defaults = UserDefaults.standard
-        let kvs = NSUbiquitousKeyValueStore.default
+        let defaults = AppDefaults.local
+        let kvs = AppDefaults.cloud
         if weightPounds > 0 {
             defaults.set(weightPounds, forKey: Self.weightKey)
             kvs.set(weightPounds, forKey: Self.weightKey)
@@ -185,7 +170,6 @@ final class BodyProfileStore {
 
 /// Static façade for call sites that only need a quick read.
 enum BodyProfilePreferences {
-    static let heightInchesKey = BodyProfileStore.heightInchesKey
     static let sexKey = BodyProfileStore.sexKey
 
     static var heightInches: Double {
@@ -198,9 +182,4 @@ enum BodyProfilePreferences {
         set { BodyProfileStore.shared.sex = newValue }
     }
 
-    static var hasHeight: Bool { BodyProfileStore.shared.hasHeight }
-
-    static func formatHeight(_ inches: Double = heightInches) -> String {
-        BodyProfileStore.formatHeight(inches)
-    }
 }

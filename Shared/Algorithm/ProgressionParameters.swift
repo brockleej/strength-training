@@ -1,10 +1,3 @@
-//
-//  ProgressionParameters.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-05-03.
-//
-
 import Foundation
 
 /// All the tunable knobs of the progression algorithm, exposed as a single

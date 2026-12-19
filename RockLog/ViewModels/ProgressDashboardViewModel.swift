@@ -1,8 +1,3 @@
-//
-//  ProgressDashboardViewModel.swift
-//  RockLog
-//
-
 import SwiftUI
 import SwiftData
 
@@ -73,8 +68,6 @@ final class ProgressDashboardViewModel {
         apply(built)
     }
 
-    func allExercises() -> [Exercise] { exercises }
-
     // MARK: - Build
 
     private struct Snapshot {
@@ -139,6 +132,9 @@ final class ProgressDashboardViewModel {
             sortBy: [SortDescriptor(\WorkoutSession.date, order: .forward)]
         )
         let storedSessions = (try? modelContext.fetch(sessionDescriptor)) ?? []
+        // Two batch fetches up front so the walk below reads sets from memory.
+        let warm = ModelWarmup.liftRecordsAndSets(in: modelContext)
+        defer { withExtendedLifetime(warm) {} }
         let storedExercises = (try? modelContext.fetch(
             FetchDescriptor<Exercise>(sortBy: [SortDescriptor(\Exercise.sortOrder)])
         )) ?? []
@@ -309,6 +305,7 @@ final class ProgressDashboardViewModel {
                 sessions: overloadInputs,
                 now: now,
                 calendar: calendar,
+                timeZone: calendar.timeZone,
                 dayOrder: DayTypeRegistry.shared.exerciseHomeDays.map(\.rawValue)
             ),
             muscleGroupSetCounts: muscles,
@@ -434,55 +431,4 @@ final class ProgressDashboardViewModel {
 
     // MARK: - Lift Progression (drill-down helper; not on first paint)
 
-    struct LiftProgress: Identifiable {
-        let id: UUID
-        let exercise: Exercise
-        let topWeight: Double
-        let allTimeBest: Double
-        let deltaInRange: Double?
-        let hasPRInRange: Bool
-    }
-
-    func liftProgression() -> [LiftProgress] {
-        let rangeStart = selectedTimeRange.startDate
-        return allExercises().compactMap { exercise in
-            let completed = exercise.recordsArray.filter { $0.session?.isCompleted == true }
-            let allSets = completed.flatMap { $0.setsArray.filter { !$0.isWarmup } }
-            guard !allSets.isEmpty else { return nil }
-
-            func inRange(_ record: ExerciseRecord) -> Bool {
-                guard let start = rangeStart else { return true }
-                return (record.session?.date ?? .distantPast) >= start
-            }
-
-            let rangeSets = completed.filter(inRange).flatMap { $0.setsArray.filter { !$0.isWarmup } }
-            guard let topWeight = rangeSets.map({ $0.effectiveLoadLbs() }).max() else { return nil }
-
-            let allTimeBest = allSets.map { $0.effectiveLoadLbs() }.max() ?? 0
-            let beforeSets = completed
-                .filter { !inRange($0) }
-                .flatMap { $0.setsArray.filter { !$0.isWarmup } }
-            let baseline = beforeSets.map { $0.effectiveLoadLbs() }.max()
-
-            let rangeBestE1RM = rangeSets.map(\.estimatedE1RM).max() ?? 0
-            let allTimeE1RM = allSets.map(\.estimatedE1RM).max() ?? 0
-
-            return LiftProgress(
-                id: exercise.id,
-                exercise: exercise,
-                topWeight: topWeight,
-                allTimeBest: allTimeBest,
-                deltaInRange: baseline.map { topWeight - $0 },
-                hasPRInRange: rangeBestE1RM > 0 && rangeBestE1RM >= allTimeE1RM
-            )
-        }
-    }
-
-    func exercisesGroupedByDayType() -> [(DayType, [Exercise])] {
-        let all = allExercises()
-        return DayTypeRegistry.shared.exerciseHomeDays.compactMap { dayType in
-            let exercises = all.filter { $0.belongs(to: dayType) }
-            return exercises.isEmpty ? nil : (dayType, exercises)
-        }
-    }
 }

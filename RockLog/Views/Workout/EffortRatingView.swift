@@ -1,10 +1,3 @@
-//
-//  EffortRatingView.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-04-11.
-//
-
 import SwiftUI
 
 struct EffortRatingView: View {
@@ -28,10 +21,12 @@ struct EffortRatingView: View {
                     Image(systemName: "xmark")
                         .font(.footnote.bold())
                         .foregroundStyle(.secondary)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 44, height: 44)
                         .background(.ultraThinMaterial)
                         .clipShape(Circle())
                 }
+                .accessibilityLabel("Skip effort")
+                .accessibilityIdentifier(AccessibilityID.effortDismiss)
 
                 Spacer()
 
@@ -43,7 +38,7 @@ struct EffortRatingView: View {
                     Image(systemName: "checkmark")
                         .font(.footnote.bold())
                         .foregroundStyle(selectedRating != nil ? Color.uplift.onAccent : Color.uplift.fgDim)
-                        .frame(width: 30, height: 30)
+                        .frame(width: 44, height: 44)
                         .background {
                             if selectedRating != nil {
                                 Circle().fill(Color.uplift.accent)
@@ -54,6 +49,8 @@ struct EffortRatingView: View {
                         .clipShape(Circle())
                 }
                 .disabled(selectedRating == nil)
+                .accessibilityLabel("Save effort")
+                .accessibilityIdentifier(AccessibilityID.effortSave)
             }
             .padding(.horizontal, 20)
             .padding(.top, 8)
@@ -70,23 +67,35 @@ struct EffortRatingView: View {
                 let dotSize: CGFloat = 4
                 let dotAreaWidth = dotCount * (dotSize + barSpacing * 2)
                 let totalBarSpacing = barSpacing * CGFloat(barCount - 1)
-                let barWidth = (geo.size.width - totalBarSpacing - dotAreaWidth) / CGFloat(barCount)
+                let barWidth = EffortRatingView.barWidth(
+                    available: geo.size.width,
+                    spacing: totalBarSpacing + dotAreaWidth,
+                    count: barCount
+                )
 
                 HStack(alignment: .bottom, spacing: barSpacing) {
                     ForEach(1...barCount, id: \.self) { index in
                         let height = barHeight(for: index)
                         let isSelected = selectedRating == index
 
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(isSelected ? EffortScale.color(for: index) : Color.uplift.surface2)
-                            .frame(width: barWidth, height: height)
-                            .overlay(alignment: .center) {
-                                if isSelected {
-                                    Capsule()
-                                        .fill(.white.opacity(0.9))
-                                        .frame(width: 4, height: min(height * 0.4, 30))
+                        Button {
+                            selectedRating = index
+                        } label: {
+                            RoundedRectangle(cornerRadius: 8)
+                                .fill(isSelected ? EffortScale.color(for: index) : Color.uplift.surface2)
+                                .frame(width: barWidth, height: height)
+                                .overlay(alignment: .center) {
+                                    if isSelected {
+                                        Capsule()
+                                            .fill(.white.opacity(0.9))
+                                            .frame(width: 4, height: min(height * 0.4, 30))
+                                    }
                                 }
-                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Effort \(index)")
+                        .accessibilityIdentifier(AccessibilityID.effortRating(index))
+                        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
 
                         if sectionBreaks.contains(index) {
                             Circle()
@@ -134,6 +143,7 @@ struct EffortRatingView: View {
             Button("Skip") {
                 onSkip()
             }
+            .accessibilityIdentifier(AccessibilityID.effortSkip)
             .font(.uplift.text(14, weight: .medium))
             .foregroundStyle(Color.uplift.fgMuted)
             .padding(.bottom, 12)
@@ -172,5 +182,15 @@ struct EffortRatingView: View {
             )
         }
         return AnyShapeStyle(Color.uplift.bgElev)
+    }
+}
+
+extension EffortRatingView {
+    /// Width for one bar. The first layout pass can report a zero or
+    /// non-finite width; SwiftUI warns on a negative or non-finite frame.
+    nonisolated static func barWidth(available: CGFloat, spacing: CGFloat, count: Int) -> CGFloat {
+        guard count > 0, available.isFinite, spacing.isFinite else { return 0 }
+        let width = (available - spacing) / CGFloat(count)
+        return width.isFinite ? max(0, width) : 0
     }
 }

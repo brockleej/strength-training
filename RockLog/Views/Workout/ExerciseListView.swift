@@ -1,10 +1,5 @@
-//
-//  ExerciseListView.swift
-//  RockLog
-//
 //  In-workout overview: glass header, live HK card, day title + progress,
 //  mode toggle, exercise rows (+ Add exercise final row), Finish pill bar.
-//
 
 import SwiftUI
 import SwiftData
@@ -22,7 +17,13 @@ struct ExerciseListView: View {
     @State private var editingExercise: Exercise?
     @State private var exercisePendingRemoval: Exercise?
     @State private var showDayPlanEditor = false
+    @State private var reorderIDs: [UUID] = []
+    @State private var draggingID: UUID?
+    @Environment(\.scenePhase) private var scenePhase
+    @Query(sort: \Gym.sortOrder) private var gyms: [Gym]
     @State private var focusLaunch: FocusLaunch?
+    /// Per-row progression numbers, kept until that lift's history changes (speed pass).
+    @State private var rowCache = ExerciseListRowCache()
     /// Shared secondary line for all rows: last recipe (default) or progression target.
     @AppStorage("exerciseListSecondaryMode") private var secondaryModeRaw: String =
         ExerciseListRow.SecondaryMode.recipe.rawValue
@@ -180,6 +181,7 @@ struct ExerciseListView: View {
                     }
                     .padding(.bottom, 110)   // pill bar clearance
                 }
+                .scrollDisabled(draggingID != nil)
                 .background(Color.uplift.bgElev)
                 .scrollIndicators(.hidden)
 
@@ -203,6 +205,7 @@ struct ExerciseListView: View {
                     .buttonStyle(.plain)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
+                    .accessibilityIdentifier(AccessibilityID.workoutHome)
                     .accessibilityLabel("Home")
                     .accessibilityHint("Leave the workout list and return to Today. Your session stays available to resume.")
 
@@ -219,6 +222,7 @@ struct ExerciseListView: View {
             .safeAreaInset(edge: .bottom) {
                 finishBar
             }
+            .activeWorkoutBar(workoutVM)
             .navigationBarHidden(true)
             .navigationDestination(item: $focusLaunch) { launch in
                 FocusFlowView(
@@ -253,7 +257,7 @@ struct ExerciseListView: View {
                     onPick: { exercise, assignToCurrentDay in
                         if assignToCurrentDay {
                             exercise.addDayType(dayType, atEndOf: allExercises)
-                            try? workoutVM.modelContext.save()
+                            ModelSave.logged(workoutVM.modelContext, action: "ExerciseListView")
                             SeedData.persistUserPlan(context: workoutVM.modelContext)
                         }
                         workoutVM.addExerciseToSession(exercise)
@@ -271,6 +275,19 @@ struct ExerciseListView: View {
             }
             .sheet(isPresented: $showDayPlanEditor) {
                 DayPlanEditorView(dayType: dayType)
+            }
+            .sheet(isPresented: $workoutVM.presentSessionReorder) {
+                sessionReorderSheet
+            }
+            .onChange(of: workoutVM.presentSessionReorder) { _, open in
+                if open {
+                    reorderIDs = flatExercises.map(\.id)
+                }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active, workoutVM.isResting {
+                    RestTimerNotificationScheduler.requestAuthorizationIfLeavingDuringRest()
+                }
             }
             .confirmationDialog(
                 "Remove \(exercisePendingRemoval?.name ?? "exercise")?",
@@ -429,7 +446,9 @@ struct ExerciseListView: View {
     }
 
     private var exerciseListSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        // Build the sections once per redraw (it was rebuilt for every header).
+        let sections = self.sections
+        return VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
                 if sections.count > 1 {
                     Text("\(section.dayType.rawValue) exercises")
@@ -441,6 +460,7 @@ struct ExerciseListView: View {
                 }
                 ForEach(Array(section.exercises.enumerated()), id: \.element.id) { index, exercise in
                     let rowData = rowData(for: exercise)
+                    circuitStartButton(before: exercise)
                     ExerciseListRow(
                         name: exercise.name,
                         state: rowState(for: exercise, number: index + 1),
@@ -451,15 +471,13 @@ struct ExerciseListView: View {
                         targetWeight: rowData.targetWeight,
                         targetReps: rowData.targetReps,
                         secondaryMode: secondaryMode,
-                        onToggleSecondary: toggleSecondaryMode
+                        onToggleSecondary: toggleSecondaryMode,
+                        openIdentifier: AccessibilityID.workoutExercise(exercise.name),
+                        onOpen: {
+                            let start = flatExercises.firstIndex(where: { $0.id == exercise.id }) ?? 0
+                            focusLaunch = FocusLaunch(exerciseID: exercise.id, startIndex: start)
+                        }
                     )
-                    .contentShape(Rectangle())
-                    .swipeToDelete {
-                        exercisePendingRemoval = exercise
-                    } onTap: {
-                        let start = flatExercises.firstIndex(where: { $0.id == exercise.id }) ?? 0
-                        focusLaunch = FocusLaunch(exerciseID: exercise.id, startIndex: start)
-                    }
                     .contextMenu {
                         Button {
                             editingExercise = exercise
@@ -487,11 +505,56 @@ struct ExerciseListView: View {
                             }
                         }
                     }
-                    .accessibilityHint("Swipe left to remove from this workout or day plan")
+        .accessibilityHint("Long-press to remove from this workout or day plan. Long-press the number and drag to reorder today's list.")
+                    .longPressReorder(
+                        id: exercise.id,
+                        orderedIDs: $reorderIDs,
+                        draggingID: $draggingID,
+                        onReorder: {
+                            workoutVM.reorderToday(reorderIDs, exercises: flatExercises)
+                        }
+                    )
                 }
             }
         }
         .padding(.horizontal, 20)
+    }
+
+    /// "Start Circuit A" above a circuit's first lift (mockup f.html). Opens the lift that
+    /// owes a set this round, on the same Focus screen as any lift.
+    @ViewBuilder
+    private func circuitStartButton(before exercise: Exercise) -> some View {
+        let _ = workoutVM.setMutationEpoch
+        if let start = workoutVM.circuitStart(before: exercise, in: flatExercises) {
+            Button {
+                guard let id = start.liftID else { return }
+                let index = flatExercises.firstIndex(where: { $0.id == id }) ?? 0
+                focusLaunch = FocusLaunch(exerciseID: id, startIndex: index)
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: start.liftID == nil ? "checkmark.circle.fill" : "play.fill")
+                        .font(.system(size: 13, weight: .bold))
+                        .accessibilityHidden(true)
+                    Text(start.title)
+                        .font(.uplift.text(15, weight: .semibold))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(start.liftID == nil ? Color.uplift.fgMuted : Color.uplift.onAccent)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(start.liftID == nil ? Color.uplift.surface1 : Color.uplift.accent)
+                )
+            }
+            .buttonStyle(.plain)
+            .disabled(start.liftID == nil)
+            .padding(.top, 4)
+            .accessibilityIdentifier(AccessibilityID.workoutCircuitStart(start.letter))
+        }
     }
 
     private var secondaryLineTip: some View {
@@ -501,7 +564,7 @@ struct ExerciseListView: View {
                     Image(systemName: "hand.tap")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Color.uplift.accent)
-                    Text("Tap Last under a lift to switch between last session and progression target.")
+                    Text("Tap Last or Target under a lift to switch between last session and progression target.")
                         .font(.uplift.text(12, weight: .medium))
                         .foregroundStyle(Color.uplift.fgMuted)
                         .fixedSize(horizontal: false, vertical: true)
@@ -553,6 +616,38 @@ struct ExerciseListView: View {
         .padding(.top, 8)
     }
 
+    private var sessionReorderSheet: some View {
+        let lookup: (UUID) -> Exercise? = { id in
+            flatExercises.first(where: { $0.id == id }) ?? allExercises.first(where: { $0.id == id })
+        }
+        return ReorderTodaySheet(
+            dayName: dayType.rawValue,
+            name: { lookup($0)?.name ?? "Lift" },
+            detail: { id in
+                guard let exercise = lookup(id) else { return "" }
+                let planned = workoutVM.plannedRecord(for: exercise)?.plannedSetsArray.filter { !$0.isWarmup } ?? []
+                var parts: [String] = []
+                if !planned.isEmpty { parts.append(planned.count == 1 ? "1 set" : "\(planned.count) sets") }
+                if planned.contains(where: \.isEachSide) { parts.append("per side") }
+                return parts.isEmpty ? "No planned sets" : parts.joined(separator: " · ")
+            },
+            onSaveToday: { plan in
+                reorderIDs = plan.order
+                workoutVM.applyTodayPlan(plan, exercises: flatExercises)
+                workoutVM.presentSessionReorder = false
+            },
+            onSaveUpcoming: { plan in
+                reorderIDs = plan.order
+                workoutVM.applyTodayPlan(plan, exercises: flatExercises)
+                workoutVM.saveTodayOrderToThisDay(exercises: flatExercises)
+                workoutVM.saveTodayOrderToRemainingPlanned(exercises: flatExercises, plan: plan)
+                workoutVM.presentSessionReorder = false
+            },
+            onCancel: { workoutVM.presentSessionReorder = false },
+            plan: workoutVM.todayCircuitPlan(orderedIDs: flatExercises.map(\.id))
+        )
+    }
+
     private var finishBar: some View {
         PillBottomBar {
             Button {
@@ -570,6 +665,7 @@ struct ExerciseListView: View {
                 .foregroundStyle(Color.uplift.onAccent)
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier(AccessibilityID.workoutFinish)
         }
         .padding(.bottom, 12)
     }
@@ -577,10 +673,24 @@ struct ExerciseListView: View {
     private var overflowMenu: some View {
         Menu {
             Button {
+                reorderIDs = flatExercises.map(\.id)
+                workoutVM.presentSessionReorder = true
+            } label: {
+                Label("Reorder today's list", systemImage: "arrow.up.arrow.down")
+            }
+            .accessibilityIdentifier(AccessibilityID.workoutReorder)
+            Button {
                 showDayPlanEditor = true
             } label: {
-                Label("Reorder / edit day plan", systemImage: "arrow.up.arrow.down")
+                Label("Edit day plan", systemImage: "list.bullet")
             }
+            .accessibilityIdentifier(AccessibilityID.workoutEditDayPlan)
+            Menu("Gym") {
+                ForEach(gyms) { gym in
+                    Button(gym.name) { workoutVM.selectGym(gym) }
+                }
+            }
+            .accessibilityIdentifier(AccessibilityID.settingsGym)
             Button(role: .destructive) {
                 // Live workouts: park first so the confirm can discard them.
                 // History edit: leave active — confirm re-completes (never deletes).
@@ -619,13 +729,23 @@ struct ExerciseListView: View {
         return .pending(number: number)
     }
 
-    private func rowData(for exercise: Exercise) -> (
-        targetWeight: Double?,
-        targetReps: Int?,
-        lastSessionSummary: String?,
-        personalBestSummary: String?,
-        hasHistory: Bool
-    ) {
+    private func rowData(for exercise: Exercise) -> ExerciseListRowCache.RowData {
+        let key = ExerciseListRowCache.Key(
+            exerciseID: exercise.id,
+            mode: workoutVM.selectedMode,
+            sessionID: workoutVM.activeSession?.id,
+            recordCount: exercise.recordsArray.count,
+            prefersAssist: ExerciseAssistPreferences.prefersAssist(for: exercise.id),
+            bodyWeight: BodyWeightPreferences.pounds,
+            gymRaw: AppDefaults.local.string(forKey: GymLibrary.activeKey),
+            historyRevision: HistoryRevision.of(workoutVM.modelContext).value
+        )
+        return rowCache.value(for: key) { computeRowData(for: exercise) }
+    }
+
+    /// The numbers on one row. Only prior finished sessions feed them, so a set
+    /// logged today does not change them.
+    private func computeRowData(for exercise: Exercise) -> ExerciseListRowCache.RowData {
         let lastRecord = exercise.lastCompletedRecord(
             mode: workoutVM.selectedMode,
             excludingSessionID: workoutVM.activeSession?.id
@@ -642,7 +762,7 @@ struct ExerciseListView: View {
             target = max(0, bw - effective)
         }
         let hasHistory = workoutVM.hasTrainingHistory(for: exercise)
-        return (
+        return ExerciseListRowCache.RowData(
             targetWeight: target,
             targetReps: suggestion?.targetReps ?? recent?.reps,
             lastSessionSummary: summary,
@@ -673,14 +793,41 @@ private struct FocusLaunch: Hashable, Identifiable {
     var id: UUID { exerciseID }
 }
 
-#Preview {
-    ExerciseListView(workoutVM: {
-        let vm = WorkoutViewModel(
-            modelContext: previewContainer.mainContext,
-            healthKitService: HealthKitWorkoutService()
-        )
-        return vm
-    }())
-    .modelContainer(previewContainer)
-    .preferredColorScheme(.dark)
+/// Row numbers for the workout list, one entry per lift. Logging a set redraws
+/// the list (it stays alive under Focus); without this every row re-ran the
+/// progression math over its whole history on each Log set.
+@MainActor
+final class ExerciseListRowCache {
+    struct Key: Equatable {
+        var exerciseID: UUID
+        var mode: TrainingMode
+        var sessionID: UUID?
+        /// A new record (first set today, a finished or deleted workout) changes this.
+        var recordCount: Int
+        var prefersAssist: Bool
+        var bodyWeight: Double
+        /// Gym switch, or any save outside the open workout (an edited past set, a weigh-in).
+        var gymRaw: String? = nil
+        var historyRevision: Int = 0
+    }
+
+    struct RowData: Equatable {
+        var targetWeight: Double?
+        var targetReps: Int?
+        var lastSessionSummary: String?
+        var personalBestSummary: String?
+        var hasHistory: Bool
+    }
+
+    private var entries: [UUID: (key: Key, data: RowData)] = [:]
+    /// Number of rows actually computed. Tests read this.
+    private(set) var computeCount = 0
+
+    func value(for key: Key, compute: () -> RowData) -> RowData {
+        if let hit = entries[key.exerciseID], hit.key == key { return hit.data }
+        computeCount += 1
+        let data = compute()
+        entries[key.exerciseID] = (key, data)
+        return data
+    }
 }

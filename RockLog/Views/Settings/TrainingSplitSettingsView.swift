@@ -1,11 +1,7 @@
-//
-//  TrainingSplitSettingsView.swift
-//  RockLog
-//
 //  Configure the user's training split: presets (bro, PPL, …) plus
 //  add / rename / reorder / delete custom day types.
-//  Reorder uses the global long-press-drag pattern (no Edit mode).
-//
+//  Reorder uses the long-press drag. Move up / Move down appear only
+//  while the Reorder control is on, outside the swipe area.
 
 import SwiftUI
 import SwiftData
@@ -23,6 +19,7 @@ struct TrainingSplitSettingsView: View {
     @State private var showKeepLastDay = false
     @State private var orderedIDs: [UUID] = []
     @State private var draggingID: UUID?
+    @State private var isReordering = false
     @AppStorage(SplitSchedulePreferences.modeKey)
     private var scheduleModeRaw: String = SplitScheduleMode.rolling.rawValue
 
@@ -42,6 +39,7 @@ struct TrainingSplitSettingsView: View {
     }
 
     var body: some View {
+        let _ = noteBodyChanges()
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 scheduleModeSection
@@ -52,12 +50,16 @@ struct TrainingSplitSettingsView: View {
             .padding(.top, 12)
             .padding(.bottom, 28)
         }
+        .scrollDisabled(draggingID != nil)
         .background(Color.uplift.bgElev)
         .navigationTitle("Training Split")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { syncOrderedIDs() }
-        .onChange(of: splitDays.map(\.id)) { _, _ in
-            if draggingID == nil { syncOrderedIDs() }
+        .diagBody("TrainingSplitSettingsView")
+        .onChange(of: splitDays.map(\.id), initial: true) { _, next in
+            // Do not assign when the ids already match. A write here rebuilds
+            // the view, and an eager parent used to run this again immediately.
+            guard draggingID == nil, next != orderedIDs else { return }
+            orderedIDs = next
         }
         .sheet(isPresented: $showAddSheet) {
             SplitDayEditorSheet(existing: nil) { name, image, subtitle, hex, all in
@@ -169,7 +171,11 @@ struct TrainingSplitSettingsView: View {
                             Text(preset.rawValue)
                                 .font(.uplift.text(15, weight: .semibold))
                                 .foregroundStyle(Color.uplift.fg)
-                            Text(preset.detail)
+                            Text(preset.bestFor)
+                                .font(.uplift.text(12, weight: .medium))
+                                .foregroundStyle(Color.uplift.fgMuted)
+                                .multilineTextAlignment(.leading)
+                            Text(preset.summary)
                                 .font(.uplift.text(12, weight: .medium))
                                 .foregroundStyle(Color.uplift.fgMuted)
                                 .multilineTextAlignment(.leading)
@@ -190,7 +196,18 @@ struct TrainingSplitSettingsView: View {
 
     private var daysSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("Your days · weekly order")
+            HStack(alignment: .firstTextBaseline) {
+                sectionHeader("Your days · weekly order")
+                Spacer(minLength: 8)
+                Button(isReordering ? "Done" : "Reorder") {
+                    isReordering.toggle()
+                }
+                .font(.uplift.text(13, weight: .semibold))
+                .foregroundStyle(Color.uplift.accent)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(AccessibilityID.splitReorder)
+                .accessibilityAddTraits(isReordering ? AccessibilityTraits.isSelected : AccessibilityTraits())
+            }
             Text(ListMutationCopy.reorderAndRemove + " Tap to edit.")
                 .font(.uplift.text(13, weight: .medium))
                 .foregroundStyle(Color.uplift.fgMuted)
@@ -204,11 +221,33 @@ struct TrainingSplitSettingsView: View {
                     action: { showAddSheet = true }
                 )
             } else {
-                VStack(spacing: 8) {
+                List {
                     ForEach(Array(displayedDays.enumerated()), id: \.element.id) { index, day in
                         dayRow(day, weekPosition: index + 1)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button(role: .destructive) {
+                                    requestDelete(day)
+                                } label: {
+                                    Label("Delete", systemImage: "trash")
+                                }
+                                .accessibilityIdentifier(AccessibilityID.splitDelete)
+                            }
+                            .contextMenu {
+                                Button("Delete", role: .destructive) {
+                                    requestDelete(day)
+                                }
+                                .accessibilityIdentifier(AccessibilityID.splitDelete)
+                            }
                     }
                 }
+                .listStyle(.plain)
+                .scrollContentBackground(.hidden)
+                .scrollDisabled(true)
+                .environment(\.defaultMinListRowHeight, 44)
+                .frame(height: CGFloat(displayedDays.count) * (isReordering ? 128 : 88))
             }
 
             if !displayedDays.isEmpty {
@@ -223,19 +262,44 @@ struct TrainingSplitSettingsView: View {
     }
 
     private func dayRow(_ day: SplitDay, weekPosition: Int) -> some View {
-        HStack(spacing: 12) {
+        let isFirst = weekPosition == 1
+        let isLast = weekPosition == displayedDays.count
+        return HStack(spacing: 8) {
+            dayRowSummary(day, weekPosition: weekPosition)
+            if isReordering {
+                dayMoveButtons(day, moveUpDisabled: isFirst, moveDownDisabled: isLast)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .padding(.leading, 14)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(draggingID == day.id ? Color.uplift.surface2 : Color.uplift.surface1)
+        }
+    }
+
+    /// Tap target for the editor; the List row owns the menu. Move buttons stay outside this view
+    /// so XCUITest can tap them. Reorder drag stays on the number.
+    private func dayRowSummary(_ day: SplitDay, weekPosition: Int) -> some View {
+        Button {
+            editingDay = day
+        } label: {
+            HStack(spacing: 12) {
             Text("\(weekPosition)")
                 .font(.uplift.mono(13, weight: .bold))
                 .foregroundStyle(Color.uplift.fgDim)
-                .frame(width: 28, height: 36)
+                .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
+                .accessibilityLabel("Reorder \(day.name)")
                 .longPressReorder(
                     id: day.id,
                     orderedIDs: $orderedIDs,
                     draggingID: $draggingID,
                     onReorder: persistOrder
                 )
-                .accessibilityLabel("Reorder \(day.name)")
 
             DayChip(dayType: day.asDayType, size: .sm)
 
@@ -260,27 +324,82 @@ struct TrainingSplitSettingsView: View {
             Image(systemName: "chevron.right")
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Color.uplift.fgDim)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(draggingID == day.id ? Color.uplift.surface2 : Color.uplift.surface1)
-        }
-        .swipeToDelete(fullSwipeDeletes: false, isEnabled: draggingID == nil, onDelete: {
-            // Soft reveal only; hard delete requires confirm (T2/T3).
-            if DayTypeRegistry.shared.canDelete(id: day.id, from: splitDays) {
-                dayPendingDelete = day
-            } else {
-                showKeepLastDay = true
             }
-        }, onTap: {
-            editingDay = day
-        })
+            // The label's shape is the Button's hit area. Without this the
+            // empty middle of the row (the tap point on wide phones) is dead.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(weekPosition). \(day.name)")
-        .accessibilityHint("Long press the number and drag to reorder, swipe left to delete, double tap to edit")
+        .accessibilityIdentifier(AccessibilityID.splitDay(day.name))
+        .accessibilityHint("Long press the number and drag to reorder, swipe left or long press to delete, tap to edit")
+        .accessibilityAction(named: "Move up") { moveDay(day.id, by: -1) }
+        .accessibilityAction(named: "Move down") { moveDay(day.id, by: 1) }
+    }
+
+    private func requestDelete(_ day: SplitDay) {
+        if DayTypeRegistry.shared.canDelete(id: day.id, from: splitDays) {
+            dayPendingDelete = day
+        } else {
+            showKeepLastDay = true
+        }
+    }
+
+    private func dayMoveButtons(
+        _ day: SplitDay,
+        moveUpDisabled: Bool,
+        moveDownDisabled: Bool
+    ) -> some View {
+        VStack(spacing: 4) {
+            dayMoveButton(
+                systemImage: "chevron.up",
+                label: "Move up",
+                identifier: AccessibilityID.splitDayMoveUp(day.name),
+                isDisabled: moveUpDisabled
+            ) {
+                moveDay(day.id, by: -1)
+            }
+            dayMoveButton(
+                systemImage: "chevron.down",
+                label: "Move down",
+                identifier: AccessibilityID.splitDayMoveDown(day.name),
+                isDisabled: moveDownDisabled
+            ) {
+                moveDay(day.id, by: 1)
+            }
+        }
+    }
+
+    private func dayMoveButton(
+        systemImage: String,
+        label: String,
+        identifier: String,
+        isDisabled: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(Color.uplift.fg)
+                .frame(width: 32, height: 26)
+                .background {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(Color.uplift.surface2)
+                }
+        }
+        .buttonStyle(.plain)
+        .disabled(isDisabled)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+
+    private func moveDay(_ id: UUID, by delta: Int) {
+        let next = SplitOrderLogic.move(ids: orderedIDs, id: id, by: delta)
+        guard next != orderedIDs else { return }
+        orderedIDs = next
+        persistOrder()
     }
 
     private func applyPreset(_ preset: SplitPreset, includeStarters: Bool) {
@@ -294,7 +413,15 @@ struct TrainingSplitSettingsView: View {
     }
 
     private func syncOrderedIDs() {
-        orderedIDs = splitDays.map(\.id)
+        let next = splitDays.map(\.id)
+        guard next != orderedIDs else { return }
+        orderedIDs = next
+    }
+
+    private func noteBodyChanges() {
+        if UITestLaunch.diagControlEnabled {
+            Self._printChanges()
+        }
     }
 
     private func persistOrder() {
@@ -344,17 +471,24 @@ private struct SplitDayEditorSheet: View {
                 Section("Color") {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 12) {
                         ForEach(DayTypePalette.inks, id: \.self) { hex in
-                            Circle()
-                                .fill(Color(hex: hex))
-                                .frame(width: 36, height: 36)
-                                .overlay {
-                                    if hex == colorHex {
-                                        Image(systemName: "checkmark")
-                                            .font(.system(size: 14, weight: .bold))
-                                            .foregroundStyle(.white)
+                            Button {
+                                colorHex = hex
+                            } label: {
+                                Circle()
+                                    .fill(Color(hex: hex))
+                                    .frame(width: 36, height: 36)
+                                    .frame(width: 44, height: 44)
+                                    .overlay {
+                                        if hex == colorHex {
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 14, weight: .bold))
+                                                .foregroundStyle(.white)
+                                        }
                                     }
-                                }
-                                .onTapGesture { colorHex = hex }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Day color")
+                            .accessibilityAddTraits(hex == colorHex ? [.isSelected] : [])
                         }
                     }
                     .padding(.vertical, 4)
@@ -364,27 +498,32 @@ private struct SplitDayEditorSheet: View {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
                         ForEach(DayTypePalette.iconChoices, id: \.symbol) { choice in
                             let selected = choice.symbol == systemImage
-                            VStack(spacing: 4) {
-                                Image(systemName: choice.symbol)
-                                    .font(.system(size: 22, weight: .medium))
-                                    .foregroundStyle(selected ? Color(hex: colorHex) : Color.uplift.fgMuted)
-                                    .frame(width: 48, height: 48)
-                                    .background {
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                            .fill(selected ? Color(hex: colorHex, opacity: 0.16) : Color.uplift.surface2)
-                                    }
-                                    .overlay {
-                                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                            .strokeBorder(selected ? Color(hex: colorHex) : Color.clear, lineWidth: 1.5)
-                                    }
-                                Text(choice.label)
-                                    .font(.uplift.text(9, weight: .medium))
-                                    .foregroundStyle(selected ? Color.uplift.fg : Color.uplift.fgDim)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.center)
-                                    .frame(minHeight: 22, alignment: .top)
+                            Button {
+                                systemImage = choice.symbol
+                            } label: {
+                                VStack(spacing: 4) {
+                                    Image(systemName: choice.symbol)
+                                        .font(.system(size: 22, weight: .medium))
+                                        .foregroundStyle(selected ? Color(hex: colorHex) : Color.uplift.fgMuted)
+                                        .frame(width: 48, height: 48)
+                                        .background {
+                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                .fill(selected ? Color(hex: colorHex, opacity: 0.16) : Color.uplift.surface2)
+                                        }
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                .strokeBorder(selected ? Color(hex: colorHex) : Color.clear, lineWidth: 1.5)
+                                        }
+                                    Text(choice.label)
+                                        .font(.uplift.text(9, weight: .medium))
+                                        .foregroundStyle(selected ? Color.uplift.fg : Color.uplift.fgDim)
+                                        .lineLimit(2)
+                                        .multilineTextAlignment(.center)
+                                        .frame(minHeight: 22, alignment: .top)
+                                }
+                                .frame(minWidth: 44, minHeight: 44)
                             }
-                            .onTapGesture { systemImage = choice.symbol }
+                            .buttonStyle(.plain)
                             .accessibilityLabel(choice.label)
                             .accessibilityAddTraits(selected ? [.isSelected] : [])
                         }

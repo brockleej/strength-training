@@ -1,10 +1,5 @@
-//
-//  ListMutationPatterns.swift
-//  RockLog
-//
 //  Global copy + helpers for list remove / reorder / add.
 //  See AGENTS.md “List mutation patterns”.
-//
 
 import Foundation
 import SwiftUI
@@ -21,9 +16,9 @@ enum ListMutationCopy {
     static let librarySwipe =
         "Swipe to remove from a day, or delete from the library. Delete always asks first."
 
-    /// Focus sets — swipe commits delete (easy to undo an extra tap).
+    /// Focus sets. A full swipe deletes. A short swipe reveals Delete.
     static let setsSwipe =
-        "Tap a set to edit · swipe left to delete"
+        "Tap a set to edit. Swipe left to delete. Undo stays up for a few seconds."
 
     static func removeFromDay(_ day: String) -> String { "Remove from \(day)" }
     static let removeFromWorkout = "Remove from this workout"
@@ -40,53 +35,13 @@ enum ListMutationCopy {
     static let addDay = "Add day"
     /// In-session exercise list.
     static let workoutListHint =
-        "Swipe left to remove a lift from this workout or from the day plan. Long-press for edit or replace."
+        "Long-press a lift to remove it from this workout or from the day plan."
 }
 
 // MARK: - Reorder (long-press drag, no Edit mode)
 
-/// Shared drop delegate for UUID-ordered lists. Persist via `onReorder`.
-struct UUIDListDropDelegate: DropDelegate {
-    let targetID: UUID
-    @Binding var orderedIDs: [UUID]
-    @Binding var draggingID: UUID?
-    let onReorder: () -> Void
-
-    func validateDrop(info: DropInfo) -> Bool {
-        draggingID != nil
-    }
-
-    func dropEntered(info: DropInfo) {
-        guard let draggingID,
-              draggingID != targetID,
-              let from = orderedIDs.firstIndex(of: draggingID),
-              let to = orderedIDs.firstIndex(of: targetID),
-              from != to
-        else { return }
-
-        withAnimation(.easeInOut(duration: 0.15)) {
-            orderedIDs.move(
-                fromOffsets: IndexSet(integer: from),
-                toOffset: to > from ? to + 1 : to
-            )
-        }
-        onReorder()
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: .move)
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        draggingID = nil
-        onReorder()
-        return true
-    }
-}
-
 extension View {
-    /// Long-press, then drag vertically to reorder. Does not steal a short
-    /// horizontal swipe (that belongs to swipe-to-remove).
+    /// Long-press, then drag vertically to reorder.
     func longPressReorder(
         id: UUID,
         orderedIDs: Binding<[UUID]>,
@@ -101,47 +56,64 @@ extension View {
         ))
     }
 
-    /// Whole-row long-press drag source for reorderable UUID lists.
-    func reorderDragSource(
-        id: UUID,
-        displayName: String,
-        draggingID: Binding<UUID?>
-    ) -> some View {
-        self.onDrag {
-            draggingID.wrappedValue = id
-            return NSItemProvider(object: id.uuidString as NSString)
-        } preview: {
-            Text(displayName)
-                .font(.uplift.text(14, weight: .semibold))
-                .foregroundStyle(Color.uplift.fg)
-                .padding(12)
-                .background(Color.uplift.surface2, in: RoundedRectangle(cornerRadius: 12))
-        }
+}
+
+/// Whether the parent scroll view is locked, and how a measured row height
+/// turns a drag into a slot. Unit tests cover cancel and Dynamic Type height.
+struct ReorderScrollLock: Equatable {
+    private(set) var draggingID: UUID?
+
+    init(draggingID: UUID? = nil) {
+        self.draggingID = draggingID
     }
 
-    func reorderDropTarget(
-        id: UUID,
-        orderedIDs: Binding<[UUID]>,
-        draggingID: Binding<UUID?>,
-        onReorder: @escaping () -> Void
-    ) -> some View {
-        self.onDrop(
-            of: [.plainText],
-            delegate: UUIDListDropDelegate(
-                targetID: id,
-                orderedIDs: orderedIDs,
-                draggingID: draggingID,
-                onReorder: onReorder
-            )
+    var scrollDisabled: Bool { draggingID != nil }
+
+    mutating func arm(_ id: UUID) {
+        draggingID = id
+    }
+
+    /// Finger up, the gesture cancelled, or the row left the screen.
+    mutating func release(_ id: UUID) {
+        guard draggingID == id else { return }
+        draggingID = nil
+    }
+}
+
+/// One-step reorder for an id list. Out-of-range and unknown ids return the
+/// same ids, so a first row cannot move up and a last row cannot move down.
+enum SplitOrderLogic {
+    static func move(ids: [UUID], id: UUID, by delta: Int) -> [UUID] {
+        guard let index = ids.firstIndex(of: id) else { return ids }
+        let target = index + delta
+        guard ids.indices.contains(target) else { return ids }
+        var next = ids
+        next.move(
+            fromOffsets: IndexSet(integer: index),
+            toOffset: target > index ? target + 1 : target
         )
+        return next
+    }
+}
+
+enum ReorderDragStep {
+    /// Rows of travel. A zero height means layout has not measured the row yet.
+    static func delta(translation: CGFloat, rowHeight: CGFloat) -> Int {
+        guard rowHeight > 0 else { return 0 }
+        return Int((translation / rowHeight).rounded())
+    }
+
+    static func targetIndex(start: Int, translation: CGFloat, rowHeight: CGFloat, count: Int) -> Int {
+        guard count > 0 else { return 0 }
+        let next = start + delta(translation: translation, rowHeight: rowHeight)
+        return max(0, min(count - 1, next))
     }
 }
 
 /// Reorder without `onDrag`, which on iOS also captures horizontal swipes.
 ///
-/// Long-press alone must not lock the row. The old sequence set `draggingID`
-/// when the press fired; lifting without a drag cancelled the sequence and
-/// never cleared that lock — the row (and swipe-to-remove) stayed frozen.
+/// Long-press alone must not lock the row. The scroll lock clears when the
+/// drag ends, the gesture cancels, or the row disappears.
 private struct LongPressReorderModifier: ViewModifier {
     let id: UUID
     @Binding var orderedIDs: [UUID]
@@ -159,13 +131,23 @@ private struct LongPressReorderModifier: ViewModifier {
             .zIndex(draggingID == id ? 1 : 0)
             .simultaneousGesture(reorderGesture)
             .onChange(of: isGestureActive) { _, active in
+                // GestureState falls back to false when the gesture cancels.
                 if !active { finishDragIfNeeded() }
+            }
+            .onDisappear {
+                finishDragIfNeeded()
             }
     }
 
     private var reorderGesture: some Gesture {
+        // Do not arm on the long-press alone. That set draggingID, disabled
+        // swipe-to-delete, and locked scrolling under a horizontal swipe.
+        // Local translation stays ~0 while the ScrollView follows the finger,
+        // so the "2." label never becomes "1.". Global space is the finger
+        // delta. A GeometryReader in the row still must not come back: it
+        // ate the tap that opens Focus.
         LongPressGesture(minimumDuration: 0.4)
-            .sequenced(before: DragGesture(minimumDistance: 6, coordinateSpace: .local))
+            .sequenced(before: DragGesture(minimumDistance: 10, coordinateSpace: .global))
             .updating($isGestureActive) { value, state, _ in
                 switch value {
                 case .first(true), .second(true, _):
@@ -176,22 +158,29 @@ private struct LongPressReorderModifier: ViewModifier {
             }
             .onChanged { value in
                 guard case .second(true, let drag?) = value else { return }
-                // Wait for a vertical-dominant drag. A long-press then release,
-                // or a horizontal swipe, must not arm the row.
                 let horizontal = abs(drag.translation.width)
                 let vertical = abs(drag.translation.height)
-                guard draggingID == id || vertical >= horizontal else { return }
-
+                // Zero translation still satisfies vertical >= horizontal and
+                // would lock the scroll, which cancels the drag before a row
+                // moves. A horizontal swipe stays under this bar.
+                let started = vertical >= 10 && vertical > horizontal
+                guard draggingID == id || started else { return }
                 if draggingID != id {
                     startIndex = orderedIDs.firstIndex(of: id) ?? 0
                     lastTarget = startIndex
-                    draggingID = id
+                    var lock = ReorderScrollLock(draggingID: draggingID)
+                    lock.arm(id)
+                    draggingID = lock.draggingID
                     HapticService.stepperTick()
                 }
-
-                let rowHeight: CGFloat = 68
-                let delta = Int((drag.translation.height / rowHeight).rounded())
-                let target = max(0, min(orderedIDs.count - 1, startIndex + delta))
+                // 68pt is one row at the default text size. A measured
+                // GeometryReader in this row intercepted taps and swipes.
+                let target = ReorderDragStep.targetIndex(
+                    start: startIndex,
+                    translation: drag.translation.height,
+                    rowHeight: 68,
+                    count: orderedIDs.count
+                )
                 guard target != lastTarget,
                       let current = orderedIDs.firstIndex(of: id)
                 else { return }
@@ -209,9 +198,11 @@ private struct LongPressReorderModifier: ViewModifier {
     }
 
     private func finishDragIfNeeded() {
-        guard draggingID == id else { return }
-        draggingID = nil
-        onReorder()
+        var lock = ReorderScrollLock(draggingID: draggingID)
+        let wasDragging = lock.draggingID == id
+        lock.release(id)
+        draggingID = lock.draggingID
+        if wasDragging { onReorder() }
     }
 }
 

@@ -1,10 +1,5 @@
-//
-//  E1RM.swift
-//  RockLog
-//
 //  Shared Epley estimated-1RM formula. The single source of truth — Today's
 //  PR count, SessionDetailView's badges, and the PR celebration all use this.
-//
 
 import Foundation
 

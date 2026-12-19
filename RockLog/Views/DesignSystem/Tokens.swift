@@ -1,15 +1,10 @@
-//
-//  Tokens.swift
-//  RockLog
-//
 //  RockLog "Refined Native" color palette (design tokens still use Color.uplift.*).
 //  Source of truth: uplift-redesign/project/v2/tokens2.jsx
-//
 
 import SwiftUI
 
 extension Color {
-    /// Design-token hex initializer: `Color(hex: 0x5AB8F5)`.
+    /// Design-token hex initializer: `Color(hex: 0xE88628)`.
     init(hex: UInt32, opacity: Double = 1.0) {
         self.init(
             .sRGB,
@@ -37,26 +32,20 @@ extension Color {
         static let fgDim = Color(hex: 0xEBEBF5, opacity: 0.38)
         static let fgFaint = Color(hex: 0xEBEBF5, opacity: 0.14)
 
-        // Primary (ice)
-        static let accent = Color(hex: 0x5AB8F5)
-        static let accentSoft = Color(hex: 0x5AB8F5, opacity: 0.16)
-        static let accentDeep = Color(hex: 0x3D9DDB)
-        static let onAccent = Color(hex: 0x001220)      // content on accent fills
+        // Accent follows Settings → Appearance. The app stays dark.
+        static var accent: Color { UpliftPalette.theme.accent }
+        static var accentSoft: Color { accent.opacity(0.16) }
+        static var accentDeep: Color { UpliftPalette.theme.accentDeep }
+        static var onAccent: Color { UpliftPalette.theme.onAccent }
 
         // Metric identity (weight × reps pairs, app-wide)
-        static let weightTint = Color(hex: 0x5AB8F5)   // = accent ice
+        static var weightTint: Color { accent }
         static let repsTint = Color(hex: 0xFFFFFF)     // = fg
 
         // Day types (vivid defaults — live day colors come from DayType.upliftInk)
-        static let armsInk = Color(hex: 0xFF4D88)
-        static let armsWash = Color(hex: 0xFF4D88, opacity: 0.14)
         static let legsInk = Color(hex: 0x3F9CFF)
-        static let legsWash = Color(hex: 0x3F9CFF, opacity: 0.14)
-        static let fullInk = Color(hex: 0xB569FF)
-        static let fullWash = Color(hex: 0xB569FF, opacity: 0.14)
 
         // Training mode
-        static let strength = Color(hex: 0xFFFFFF)
         static let endurance = Color(hex: 0xFF8B47)
 
         // Semantic

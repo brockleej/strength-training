@@ -26,7 +26,7 @@ struct BackupLoader {
 
     /// Backup schema versions this build can parse. Bump in lockstep with
     /// `BackupService.currentVersion` in the iOS app.
-    static let supportedBackupVersion = 1
+    static let supportedBackupVersion = 2
 
     /// Load and parse a backup JSON at the given URL. The URL must already be
     /// readable (the caller is responsible for security-scoped resource access).
@@ -59,7 +59,10 @@ struct BackupLoader {
 
     /// Build a `LoadedDataset` from a decoded `AppBackup`. Public for tests.
     static func adapt(backup: AppBackup, sourceURL: URL) -> LoadedDataset {
-        let exerciseByID = Dictionary(uniqueKeysWithValues: backup.exercises.map { ($0.id, $0) })
+        let exerciseByID = Dictionary(
+            backup.exercises.map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
 
         var skipCounts: [LoadedDatasetSummary.SkipReason: Int] = [:]
         var snapshotsByExerciseID: [UUID: [ExerciseRecordSnapshot]] = [:]

@@ -1,10 +1,5 @@
-//
-//  ExerciseNoteCard.swift
-//  RockLog
-//
 //  Compact note on the Focus lift screen: difficulty, next time, modifications.
 //  Stored on Exercise so it shows up next session.
-//
 
 import SwiftUI
 
@@ -12,6 +7,8 @@ struct ExerciseNoteCard: View {
     let exercise: Exercise
     @Binding var isEditing: Bool
     var onSave: (String) -> Void
+    /// Focus shows its own 📝 icon and muted line; the card only appears while editing.
+    var hidesWhenIdle = false
 
     @State private var draft = ""
     /// Set when Cancel/Save already handled persist so `onChange(isEditing)` does not save twice.
@@ -57,7 +54,7 @@ struct ExerciseNoteCard: View {
                         .padding(.leading, 12)
                         .contentShape(Rectangle())
                 }
-            } else {
+            } else if !hidesWhenIdle {
                 Button {
                     draft = stored
                     isEditing = true
@@ -87,7 +84,7 @@ struct ExerciseNoteCard: View {
                 .accessibilityHint("Describe difficulty, next time, or a modification")
             }
         }
-        .padding(.top, 4)
+        .padding(.top, hidesWhenIdle && !isEditing ? 0 : 4)
         .onChange(of: isEditing) { _, editing in
             if editing {
                 if draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

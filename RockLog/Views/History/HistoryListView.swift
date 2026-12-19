@@ -1,8 +1,3 @@
-//
-//  HistoryListView.swift
-//  RockLog
-//
-
 import SwiftUI
 import SwiftData
 
@@ -16,6 +11,7 @@ struct HistoryListView: View {
 
     @State private var viewModel: HistoryViewModel?
     @State private var showCoachPicker = false
+    @State private var exportError: String?
     @AppStorage(CoachAthletePreferences.enabledKey)
     private var coachFeaturesEnabled = false
 
@@ -30,6 +26,18 @@ struct HistoryListView: View {
             }
             .navigationTitle("History")
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("All history") { exportHistory(onlyNew: false) }
+                            .accessibilityIdentifier(AccessibilityID.historyExportAll)
+                        Button("New since last export") { exportHistory(onlyNew: true) }
+                            .accessibilityIdentifier(AccessibilityID.historyExportNew)
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .accessibilityLabel("Export history")
+                    .accessibilityIdentifier(AccessibilityID.historyExport)
+                }
                 if coachFeaturesEnabled {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button {
@@ -44,6 +52,11 @@ struct HistoryListView: View {
             .navigationDestination(for: WorkoutSession.self) { session in
                 SessionDetailView(session: session, workoutVM: workoutVM)
             }
+            .alert("Export", isPresented: Binding(get: { exportError != nil }, set: { if !$0 { exportError = nil } })) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(exportError ?? "")
+            }
             .sheet(isPresented: $showCoachPicker) {
                 NavigationStack {
                     CoachWorkoutPickerView()
@@ -56,6 +69,15 @@ struct HistoryListView: View {
             }
         }
     }
+
+    private func exportHistory(onlyNew: Bool) {
+        do {
+            let package = try CoachExportService.writeHistoryPackage(from: sessions, onlyNew: onlyNew)
+            CoachExportService.present(package, ledgerKey: CoachShareLedger.historyIDsKey)
+        } catch {
+            exportError = error.localizedDescription
+        }
+    }
 }
 
 private struct HistoryContent: View {
@@ -66,7 +88,7 @@ private struct HistoryContent: View {
 
     var body: some View {
         let grouped = viewModel.groupedSessions(from: sessions)
-        let allTimeBests = SessionMath.allTimeBestE1RMs(across: sessions)
+        let allTimeBests = viewModel.allTimeBests(for: sessions)
 
         List {
             if !sessions.isEmpty {
@@ -87,6 +109,7 @@ private struct HistoryContent: View {
                     systemImage: "dumbbell",
                     description: "Complete a workout to see it here."
                 )
+                .accessibilityIdentifier(AccessibilityID.historyEmpty)
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
             } else {
@@ -152,6 +175,8 @@ private struct HistoryContent: View {
 
     // MARK: - Summary strip (current calendar month, unfiltered)
 
+    private var massUnit: MassUnit { MassUnitPreferences.unit }
+
     private func summaryStrip(allTimeBests: [UUID: Double]) -> some View {
         let cal = Calendar.current
         let monthSessions = sessions.filter { cal.isDate($0.date, equalTo: .now, toGranularity: .month) }
@@ -161,7 +186,7 @@ private struct HistoryContent: View {
         return HStack(spacing: 12) {
             SummaryStat(label: "This month", value: "\(monthSessions.count)", unit: "sessions")
             Rectangle().fill(Color.uplift.hairline).frame(width: 1)
-            SummaryStat(label: "Volume", value: TodayStats.formatCompactVolume(monthVolume), unit: "lb")
+            SummaryStat(label: "Volume", value: TodayStats.formatCompactVolume(MassMath.exactDisplay(fromPounds: monthVolume, unit: massUnit)), unit: massUnit.rawValue)
             Rectangle().fill(Color.uplift.hairline).frame(width: 1)
             SummaryStat(label: "PRs", value: "\(monthPRs)", tone: .uplift.pr)
         }
@@ -192,6 +217,8 @@ private struct HistorySessionRow: View {
     let session: WorkoutSession
     let prCount: Int
 
+    private var massUnit: MassUnit { MassUnitPreferences.unit }
+
     var body: some View {
         HStack(spacing: 12) {
             DayChip(dayType: session.day, size: .sm)
@@ -202,6 +229,7 @@ private struct HistorySessionRow: View {
                         .font(.uplift.text(15, weight: .semibold))
                         .kerning(-0.2)
                         .foregroundStyle(Color.uplift.fg)
+                    RotationTrackBadge(track: session.track)
                     if prCount > 0 {
                         HStack(spacing: 3) {
                             Image(systemName: "trophy.fill")
@@ -218,7 +246,7 @@ private struct HistorySessionRow: View {
                         .font(.uplift.text(12, weight: .medium))
                     Text(" · ")
                         .font(.uplift.text(12, weight: .medium))
-                    Text("\(TodayStats.formatVolume(SessionMath.volume(of: session))) lb")
+                    Text("\(TodayStats.formatVolume(MassMath.exactDisplay(fromPounds: SessionMath.volume(of: session), unit: massUnit))) \(massUnit.rawValue)")
                         .font(.uplift.mono(12, weight: .medium))
                     Text(" · ")
                         .font(.uplift.text(12, weight: .medium))
@@ -235,7 +263,10 @@ private struct HistorySessionRow: View {
 
     private var rowAccessibilityLabel: String {
         var label = "\(session.day.rawValue), \(session.date.formatted(.dateTime.weekday(.wide).month(.wide).day()))"
-        label += ", \(TodayStats.formatVolume(SessionMath.volume(of: session))) pounds, \(SessionMath.setCount(of: session)) sets"
+        if let badge = session.track.badge {
+            label += ", \(badge) week"
+        }
+        label += ", \(TodayStats.formatVolume(MassMath.exactDisplay(fromPounds: SessionMath.volume(of: session), unit: massUnit))) \(massUnit == .kilograms ? "kilograms" : "pounds"), \(SessionMath.setCount(of: session)) sets"
         if prCount > 0 {
             label += ", \(prCount) personal record\(prCount == 1 ? "" : "s")"
         }

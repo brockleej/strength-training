@@ -1,9 +1,4 @@
-//
-//  WorkoutFormat.swift
-//  RockLog
-//
 //  Small pure formatters shared by the workout screens.
-//
 
 import Foundation
 

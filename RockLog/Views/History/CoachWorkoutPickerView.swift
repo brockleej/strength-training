@@ -1,9 +1,4 @@
-//
-//  CoachWorkoutPickerView.swift
-//  RockLog
-//
 //  Multi-select completed workouts to send to RockCoach.
-//
 
 import SwiftUI
 import SwiftData

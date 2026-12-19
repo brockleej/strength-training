@@ -1,13 +1,6 @@
-//
-//  AlgorithmInput.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-05-03.
-//
 //  Plain value types that the pure progression algorithm operates on.
 //  Decoupled from SwiftData so the algorithm can be invoked from any
 //  data source (production iOS app, simulator macOS app, tests).
-//
 
 import Foundation
 

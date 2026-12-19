@@ -1,11 +1,6 @@
-//
-//  PrevSessionsStripData.swift
-//  RockLog
-//
 //  Pure shaping for the Focus screen's history strip. Chronological order
 //  (oldest first) — the strip renders left→right with the most recent
 //  session right-most and initial scroll anchored trailing.
-//
 
 import Foundation
 

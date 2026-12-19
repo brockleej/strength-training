@@ -1,10 +1,3 @@
-//
-//  HealthKitWorkoutService.swift
-//  RockLog
-//
-//  Created by Daniel Kuhlwein on 2026-02-26.
-//
-
 import Foundation
 internal import HealthKit
 #if canImport(UIKit)
@@ -30,6 +23,10 @@ final class HealthKitWorkoutService {
     private(set) var activeCalories: Double = 0
     private(set) var heartRate: Double?
     private(set) var elapsedSeconds: TimeInterval = 0
+    /// Tests substitute a synthetic workout id. Nil keeps the HealthKit finish.
+    var endWorkoutOverride: (() async -> UUID?)?
+    /// Tests skip the HealthKit effort write. Nil keeps the real save.
+    var saveEffortRatingOverride: ((Int, UUID) async -> Void)?
 
     // MARK: - Private State
 
@@ -53,7 +50,7 @@ final class HealthKitWorkoutService {
     }
 
     private var persistedStartDate: Date? {
-        UserDefaults.standard.object(forKey: kHKWorkoutStartDate) as? Date
+        AppDefaults.local.object(forKey: kHKWorkoutStartDate) as? Date
     }
 
     init() {
@@ -109,6 +106,12 @@ final class HealthKitWorkoutService {
     // MARK: - Authorization
 
     func requestAuthorization() async -> Bool {
+        #if DEBUG
+        if UITestLaunch.isEnabled {
+            authorizationStatus = false
+            return false
+        }
+        #endif
         guard isAvailable else { return false }
 
         do {
@@ -126,6 +129,12 @@ final class HealthKitWorkoutService {
     }
 
     func checkAuthorization() {
+        #if DEBUG
+        if UITestLaunch.isEnabled {
+            authorizationStatus = false
+            return
+        }
+        #endif
         guard isAvailable else {
             authorizationStatus = false
             return
@@ -153,7 +162,7 @@ final class HealthKitWorkoutService {
         } else {
             // Stale start from a killed session belongs to that workout's Finish,
             // not a brand-new Start (which would write a multi-hour Health ghost).
-            UserDefaults.standard.removeObject(forKey: kHKWorkoutStartDate)
+            AppDefaults.local.removeObject(forKey: kHKWorkoutStartDate)
             sessionStartDate = nil
         }
 
@@ -195,8 +204,8 @@ final class HealthKitWorkoutService {
 
         isSessionActive = true
 
-        UserDefaults.standard.set(true, forKey: kIsHKSessionActive)
-        UserDefaults.standard.set(startDate, forKey: kHKWorkoutStartDate)
+        AppDefaults.local.set(true, forKey: kIsHKSessionActive)
+        AppDefaults.local.set(startDate, forKey: kHKWorkoutStartDate)
 
         startElapsedTimer()
     }
@@ -215,6 +224,9 @@ final class HealthKitWorkoutService {
 
     @discardableResult
     func endWorkout() async -> UUID? {
+        if let endWorkoutOverride {
+            return await endWorkoutOverride()
+        }
         let start = sessionStartDate ?? persistedStartDate
         let endDate = Date()
         let builder = workoutBuilder
@@ -275,12 +287,12 @@ final class HealthKitWorkoutService {
     }
 
     func cleanUpOrphanedState() {
-        let wasActive = UserDefaults.standard.bool(forKey: kIsHKSessionActive)
+        let wasActive = AppDefaults.local.bool(forKey: kIsHKSessionActive)
         // After a kill, workoutSession is nil even if the gym session continues.
         // Keep the start date so finish can write a full-length Health workout.
         if wasActive && workoutSession == nil && workoutBuilder == nil {
             isSessionActive = false
-            UserDefaults.standard.set(false, forKey: kIsHKSessionActive)
+            AppDefaults.local.set(false, forKey: kIsHKSessionActive)
         }
     }
 
@@ -323,6 +335,10 @@ final class HealthKitWorkoutService {
     }
 
     func saveEffortRating(_ rating: Int, workoutUUID: UUID) async {
+        if let saveEffortRatingOverride {
+            await saveEffortRatingOverride(rating, workoutUUID)
+            return
+        }
         guard isAvailable else {
             print("[HealthKit Effort] Not available")
             return
@@ -493,8 +509,8 @@ final class HealthKitWorkoutService {
         heartRate = nil
         elapsedSeconds = 0
 
-        UserDefaults.standard.set(false, forKey: kIsHKSessionActive)
-        UserDefaults.standard.removeObject(forKey: kHKWorkoutStartDate)
+        AppDefaults.local.set(false, forKey: kIsHKSessionActive)
+        AppDefaults.local.removeObject(forKey: kHKWorkoutStartDate)
     }
 }
 
